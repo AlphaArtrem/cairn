@@ -1,0 +1,22 @@
+:root {
+  --ifm-color-primary: #1d6fd8;
+  --ifm-color-primary-dark: #1a64c2;
+  --ifm-color-primary-darker: #185eb8;
+  --ifm-color-primary-darkest: #144d97;
+  --ifm-color-primary-light: #2f7ce2;
+  --ifm-color-primary-lighter: #3a83e3;
+  --ifm-color-primary-lightest: #5a97e8;
+  --ifm-code-font-size: 95%;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #74a7ff;
+  --ifm-color-primary-dark: #5294ff;
+  --ifm-color-primary-darker: #418aff;
+  --ifm-color-primary-darkest: #0e6aff;
+  --ifm-color-primary-light: #96bcff;
+  --ifm-color-primary-lighter: #a7c6ff;
+  --ifm-color-primary-lightest: #d9e7ff;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+}

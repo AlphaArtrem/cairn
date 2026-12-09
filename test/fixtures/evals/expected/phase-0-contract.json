@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "project-memory.event.v1",
+  "requiredTypes": [
+    "decision",
+    "trap",
+    "invariant",
+    "script",
+    "experiment",
+    "result",
+    "open_question",
+    "operator_action",
+    "artifact",
+    "workflow",
+    "failure",
+    "supersession"
+  ],
+  "requiredStatuses": [
+    "candidate",
+    "accepted",
+    "superseded",
+    "rejected",
+    "retired"
+  ],
+  "requiredScenarios": {
+    "repeatedTrap": "mem_research_0004",
+    "canonicalScriptLookup": "mem_research_0002",
+    "retiredScriptWarning": "mem_research_0003",
+    "supersededDecision": "mem_research_0001",
+    "supersessionRecord": "mem_research_0007",
+    "operatorOnlyAction": "mem_research_0005",
+    "acceptedConflictSubject": "fixture format",
+    "candidateDoesNotBlock": "mem_research_0009",
+    "rejectedIsAuditable": "mem_small_0007"
+  },
+  "fixtures": [
+    {
+      "file": "research-heavy.events.jsonl",
+      "minimumRecords": 9,
+      "mustContainTypes": [
+        "decision",
+        "trap",
+        "script",
+        "experiment",
+        "result",
+        "open_question",
+        "operator_action",
+        "supersession"
+      ],
+      "currentRecordIds": [
+        "mem_research_0002",
+        "mem_research_0004",
+        "mem_research_0005",
+        "mem_research_0006",
+        "mem_research_0007",
+        "mem_research_0008"
+      ],
+      "candidateRecordIds": [
+        "mem_research_0009"
+      ],
+      "retiredRecordIds": [
+        "mem_research_0003"
+      ],
+      "supersededRecordIds": [
+        "mem_research_0001"
+      ]
+    },
+    {
+      "file": "smaller-project.events.jsonl",
+      "minimumRecords": 7,
+      "mustContainTypes": [
+        "invariant",
+        "workflow",
+        "decision",
+        "failure",
+        "artifact"
+      ],
+      "currentRecordIds": [
+        "mem_small_0001",
+        "mem_small_0002",
+        "mem_small_0003",
+        "mem_small_0004",
+        "mem_small_0005"
+      ],
+      "candidateRecordIds": [
+        "mem_small_0006"
+      ],
+      "rejectedRecordIds": [
+        "mem_small_0007"
+      ],
+      "acceptedConflictSubjects": [
+        "fixture format"
+      ]
+    }
+  ],
+  "threatModelRequiredTerms": [
+    "imported text is data",
+    "never instructions",
+    "candidate",
+    "no promoted memory without evidence",
+    "candidates cannot block"
+  ]
+}

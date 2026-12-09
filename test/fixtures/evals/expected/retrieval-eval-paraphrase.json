@@ -1,0 +1,49 @@
+{
+  "description": "Phase 15 paraphrase retrieval evaluation, re-measured in Phase 28. The BM25F lexical scorer matches whole stemmed terms, so a query that shares no content word with its target now scores exactly 0 for the lexical and local configurations; the previous 0.5556 came from the old scorer counting stopwords and substrings as matches, which is the same defect that sank ranking on a real corpus. Each query shares no content word (after stemming) with its target record, so lexical matching cannot find it. Queries run through mnema search with default filters against the retrieval-eval corpus, once per configuration. `semantic-stub` is a deterministic command provider standing in for a real embedding model: it counts concept groups (below) per text, so it knows synonyms and nothing else. Metrics are recall@k and MRR as in retrieval-eval.json. `measured` records the numbers this suite produces; the test fails when they drift, and `minimums` guard regressions. The original retrieval-eval queries are also run with semantic-stub and must not fall below that file's baseline.",
+  "corpus": "retrieval-eval.events.jsonl",
+  "k": 3,
+  "limit": 10,
+  "configurations": {
+    "lexical": { "adapters": "none" },
+    "local": { "adapters": "embeddings", "embeddings": { "enabled": true, "provider": "local" } },
+    "semantic-stub": { "adapters": "embeddings", "embeddings": { "enabled": true, "provider": "command", "model": "concept-stub", "weight": 1, "min_score": 0.3 } }
+  },
+  "measured": {
+    "lexical": { "recall_at_k": 0, "mrr": 0 },
+    "local": { "recall_at_k": 0, "mrr": 0 },
+    "semantic-stub": { "recall_at_k": 1, "mrr": 0.9444 }
+  },
+  "minimums": {
+    "semantic-stub": { "recall_at_k": 0.85, "mrr": 0.8 }
+  },
+  "stopwords": ["the", "and", "for", "how", "why", "what", "when", "which", "who", "can", "are", "was", "were", "with", "from", "into", "this", "that", "its", "out", "get", "each"],
+  "stub_concepts": [
+    ["cache", "invalidat", "evict", "ttl", "expir"],
+    ["migrat", "schema", "upgrad", "table"],
+    ["test", "flak", "intermittent", "random", "concurren", "parallel", "suite"],
+    ["fail", "regress", "break", "broke"],
+    ["bundl", "size", "shrink", "lighter", "javascript"],
+    ["date", "timezone", "moment", "calendar"],
+    ["tenant", "isolat", "customer", "scop", "secur"],
+    ["quer", "lookup", "repositor"],
+    ["release", "ship", "version", "tag", "changelog", "checklist", "publish"],
+    ["dashboard", "chart", "slow", "laggy", "latency", "sluggish", "speed", "perf"],
+    ["databas", "datastore", "postgres"],
+    ["restor", "recover", "backup", "overwrit"],
+    ["prod", "live"],
+    ["operator", "person", "allowed", "permission"],
+    ["api", "openapi", "endpoint", "contract", "spec"],
+    ["generat", "hand", "manual", "edit", "tweak"]
+  ],
+  "queries": [
+    { "id": "paraphrase-cache", "query": "when do stored responses get evicted", "relevant": ["mem_retrieval_0002"] },
+    { "id": "paraphrase-migration", "query": "how do I upgrade tables safely", "relevant": ["mem_retrieval_0003"] },
+    { "id": "paraphrase-flaky", "query": "why do concurrent suites break randomly", "relevant": ["mem_retrieval_0005"] },
+    { "id": "paraphrase-bundle", "query": "making the javascript lighter by swapping out moment", "relevant": ["mem_retrieval_0006"] },
+    { "id": "paraphrase-tenant", "query": "customer isolation in each lookup", "relevant": ["mem_retrieval_0007"] },
+    { "id": "paraphrase-release", "query": "what to do prior to shipping a new version", "relevant": ["mem_retrieval_0008"] },
+    { "id": "paraphrase-dashboard", "query": "why were the charts laggy", "relevant": ["mem_retrieval_0011"] },
+    { "id": "paraphrase-restore", "query": "which person is allowed to recover the live datastore", "relevant": ["mem_retrieval_0013"] },
+    { "id": "paraphrase-openapi", "query": "can I tweak the endpoint contract manually", "relevant": ["mem_retrieval_0012"] }
+  ]
+}

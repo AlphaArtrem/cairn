@@ -1,0 +1,23 @@
+{
+  "description": "Scripted answers for the fake AI extractor in scripts/memory-doc-extract.test.mjs. It returns the facts whose start_line falls in the chunk it is sent. Some are correct, some hallucinate a quote or cite the wrong lines, and one is malformed, so the test can check that only verified facts survive.",
+  "answers": {
+    "README.md": [
+      { "type": "result", "subject": "what the service does", "statement": "Ledger Sync copies settled invoices from billing into the reporting warehouse every fifteen minutes.", "tags": ["overview"], "start_line": 3, "end_line": 4, "quote": "copies settled invoices from the billing database into the reporting warehouse every fifteen minutes." }
+    ],
+    "docs/runbook.md": [
+      { "type": "invariant", "subject": "deploy source branch", "statement": "Deploys go out from the main branch only.", "tags": ["deploy"], "start_line": 7, "end_line": 7, "quote": "Deploys go out from `main` only." },
+      { "type": "operator_action", "subject": "worker restart after deploy", "statement": "The operator restarts the worker after every deploy.", "tags": [], "start_line": 14, "end_line": 14, "quote": "The operator restarts the worker after every deploy" },
+      { "type": "trap", "subject": "killing the worker mid-batch", "statement": "Killing the worker while a batch is open leaves a half-written batch that is not rolled back.", "tags": ["worker"], "start_line": 27, "end_line": 27, "quote": "Never kill the worker process while a batch is open" }
+    ],
+    "docs/traps.md": [
+      { "type": "trap", "subject": "billing timestamps time zone", "statement": "Billing timestamps are local time with no offset; convert them to UTC with toUtc() before comparing with warehouse dates.", "tags": ["time"], "start_line": 7, "end_line": 7, "quote": "Billing timestamps are stored in local time without an offset" },
+      { "type": "trap", "subject": "warehouse pool size", "statement": "Setting WAREHOUSE_POOL_SIZE above 8 stalls the worker.", "tags": [], "start_line": 3, "end_line": 3, "quote": "Do not raise `WAREHOUSE_POOL_SIZE` above 8" }
+    ],
+    "docs/decisions.md": [
+      { "type": "decision", "subject": "polling over change data capture", "statement": "The billing database is polled every fifteen minutes instead of using change data capture, because replication access is not available.", "tags": ["ingest"], "start_line": 5, "end_line": 6, "quote": "We decided to poll the billing database every fifteen minutes instead of using change data capture," }
+    ],
+    "docs/results.md": [
+      { "type": "result", "subject": "batched inserts speedup", "statement": "Batched warehouse inserts made writes 30% faster.", "start_line": 10, "end_line": 10, "quote": "We measured a 30% speedup" }
+    ]
+  }
+}

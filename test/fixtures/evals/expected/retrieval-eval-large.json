@@ -1,0 +1,215 @@
+{
+  "description": "Phase 28 large-corpus retrieval evaluation. 324 records: 24 short, precise facts and 300 long distractors that repeat the queries' common words and answer nothing. Queries are phrased the way a person asks, not the way the record is written. The old term-count scorer (no inverse document frequency, no length normalisation, substring matching) buries the targets here; BM25F does not. Metrics are recall@k over the one relevant id per query and MRR, as in retrieval-eval.json. `measured` records what this suite produces and the test fails when it drifts; `minimums` guard against a regression. For reference the pre-Phase-28 scorer measured 0.875 / 0.875 here and returned nothing relevant at all for three of the queries.",
+  "corpus": "retrieval-eval-large.events.jsonl",
+  "k": 3,
+  "limit": 10,
+  "configurations": {
+    "baseline": "none"
+  },
+  "measured": {
+    "baseline": {
+      "recall_at_k": 1,
+      "mrr": 1
+    }
+  },
+  "minimums": {
+    "baseline": {
+      "recall_at_k": 0.95,
+      "mrr": 0.95
+    }
+  },
+  "queries": [
+    {
+      "id": "large-00",
+      "query": "how big can a request body be before the gateway rejects it",
+      "subject": "request body size limit",
+      "relevant": [
+        "mem_large_target_0000"
+      ]
+    },
+    {
+      "id": "large-01",
+      "query": "how long does a login session last and when is it renewed",
+      "subject": "session cookie lifetime",
+      "relevant": [
+        "mem_large_target_0001"
+      ]
+    },
+    {
+      "id": "large-02",
+      "query": "how many times should an indexing job be retried",
+      "subject": "retry storm on the search index",
+      "relevant": [
+        "mem_large_target_0002"
+      ]
+    },
+    {
+      "id": "large-03",
+      "query": "does the work queue deliver a message more than once",
+      "subject": "queue delivery guarantee",
+      "relevant": [
+        "mem_large_target_0003"
+      ]
+    },
+    {
+      "id": "large-04",
+      "query": "how many database connections may one instance open",
+      "subject": "connection pool ceiling",
+      "relevant": [
+        "mem_large_target_0004"
+      ]
+    },
+    {
+      "id": "large-05",
+      "query": "why would a scheduled job run twice",
+      "subject": "clock skew on scheduled jobs",
+      "relevant": [
+        "mem_large_target_0005"
+      ]
+    },
+    {
+      "id": "large-06",
+      "query": "who is allowed to restore the production database",
+      "subject": "restoring the primary database",
+      "relevant": [
+        "mem_large_target_0006"
+      ]
+    },
+    {
+      "id": "large-07",
+      "query": "who rotates the signing key and what has to happen after",
+      "subject": "rotating the signing key",
+      "relevant": [
+        "mem_large_target_0007"
+      ]
+    },
+    {
+      "id": "large-08",
+      "query": "where does the tenant id for a read come from",
+      "subject": "tenant filter on every read",
+      "relevant": [
+        "mem_large_target_0008"
+      ]
+    },
+    {
+      "id": "large-09",
+      "query": "does the CSV export cut long values",
+      "subject": "silent truncation in the CSV export",
+      "relevant": [
+        "mem_large_target_0009"
+      ]
+    },
+    {
+      "id": "large-10",
+      "query": "what format and quality are thumbnails stored in",
+      "subject": "image format for thumbnails",
+      "relevant": [
+        "mem_large_target_0010"
+      ]
+    },
+    {
+      "id": "large-11",
+      "query": "how much did cold start improve after the runtime upgrade",
+      "subject": "cold start after the runtime upgrade",
+      "relevant": [
+        "mem_large_target_0011"
+      ]
+    },
+    {
+      "id": "large-12",
+      "query": "why would a payment webhook charge a customer twice",
+      "subject": "duplicate webhooks on redelivery",
+      "relevant": [
+        "mem_large_target_0012"
+      ]
+    },
+    {
+      "id": "large-13",
+      "query": "how are money amounts stored",
+      "subject": "currency stored in minor units",
+      "relevant": [
+        "mem_large_target_0013"
+      ]
+    },
+    {
+      "id": "large-14",
+      "query": "what is the safe way to run a backfill",
+      "subject": "backfill runner",
+      "relevant": [
+        "mem_large_target_0014"
+      ]
+    },
+    {
+      "id": "large-15",
+      "query": "how do I see what a migration would change before running it",
+      "subject": "schema diff tool",
+      "relevant": [
+        "mem_large_target_0015"
+      ]
+    },
+    {
+      "id": "large-16",
+      "query": "what happened when the cache was warmed on deploy",
+      "subject": "cache stampede on deploy",
+      "relevant": [
+        "mem_large_target_0016"
+      ]
+    },
+    {
+      "id": "large-17",
+      "query": "why is the daily rollup off by several hours for some tenants",
+      "subject": "timezone in the daily rollup",
+      "relevant": [
+        "mem_large_target_0017"
+      ]
+    },
+    {
+      "id": "large-18",
+      "query": "what does an unknown feature flag evaluate to",
+      "subject": "feature flag default",
+      "relevant": [
+        "mem_large_target_0018"
+      ]
+    },
+    {
+      "id": "large-19",
+      "query": "what window and burst does the rate limiter use",
+      "subject": "rate limit window",
+      "relevant": [
+        "mem_large_target_0019"
+      ]
+    },
+    {
+      "id": "large-20",
+      "query": "what is left behind by an aborted multipart upload",
+      "subject": "partial write on multipart upload",
+      "relevant": [
+        "mem_large_target_0020"
+      ]
+    },
+    {
+      "id": "large-21",
+      "query": "can an audit log entry be corrected",
+      "subject": "audit log is append only",
+      "relevant": [
+        "mem_large_target_0021"
+      ]
+    },
+    {
+      "id": "large-22",
+      "query": "who drains a node and when",
+      "subject": "draining a node",
+      "relevant": [
+        "mem_large_target_0022"
+      ]
+    },
+    {
+      "id": "large-23",
+      "query": "how much smaller is the search index after compaction",
+      "subject": "index size after the compaction change",
+      "relevant": [
+        "mem_large_target_0023"
+      ]
+    }
+  ]
+}

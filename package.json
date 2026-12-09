@@ -1,0 +1,45 @@
+{
+  "name": "mnema",
+  "version": "0.1.0",
+  "description": "Git-native, evidence-verified project memory, active tool guard, and compaction-proof context ledger for AI coding agents (Claude Code, Codex CLI, Cursor, Antigravity, MCP).",
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "bin": {
+    "mnema": "./bin/mnema.mjs",
+    "mnema-mcp": "./bin/mnema-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "docs/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "ai-agents",
+    "memory",
+    "claude-code",
+    "codex",
+    "cursor",
+    "antigravity",
+    "mcp",
+    "context-compaction",
+    "git"
+  ],
+  "scripts": {
+    "test": "node test/run-all.mjs",
+    "test:quick": "node test/run-all.mjs --quick"
+  },
+  "homepage": "https://github.com/AlphaArtrem/mnema#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlphaArtrem/mnema.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AlphaArtrem/mnema/issues"
+  },
+  "dependencies": {}
+}

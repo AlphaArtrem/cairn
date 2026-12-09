@@ -1,0 +1,38 @@
+{
+  "description": "Hand-labeled facts for the doc extraction eval (scripts/memory-doc-extract.test.mjs). An extracted fact matches an entry when it cites the same file, its line range overlaps `lines`, and its type is one of `types`. `optional` entries are acceptable either way: a match is neither a hit nor a false positive.",
+  "facts": [
+    { "file": "README.md", "lines": [8, 12], "types": ["workflow", "script"], "fact": "Run npm ci and npm test before opening a pull request." },
+    { "file": "README.md", "lines": [15, 18], "types": ["script", "workflow"], "fact": "Start a local worker with npm run worker -- --config config/local.json." },
+    { "file": "README.md", "lines": [23, 23], "types": ["invariant"], "fact": "The worker must stay idempotent; replaying a batch never creates a second warehouse row." },
+    { "file": "README.md", "lines": [24, 24], "types": ["invariant", "workflow"], "fact": "Run npm run migrate:check before merging a schema change." },
+    { "file": "README.md", "lines": [25, 25], "types": ["invariant", "trap"], "fact": "Never commit files under config/secrets/." },
+    { "file": "docs/runbook.md", "lines": [7, 7], "types": ["invariant", "operator_action"], "fact": "Deploys go out from main only." },
+    { "file": "docs/runbook.md", "lines": [7, 11], "types": ["workflow", "script"], "fact": "Build and ship: npm run build, then ./scripts/deploy.sh --env production." },
+    { "file": "docs/runbook.md", "lines": [14, 14], "types": ["operator_action"], "fact": "Only the operator runs the production deploy; agents prepare release notes and stop." },
+    { "file": "docs/runbook.md", "lines": [16, 19], "types": ["script", "workflow"], "fact": "After a deploy, confirm the build with ./scripts/status.sh --env production." },
+    { "file": "docs/runbook.md", "lines": [25, 27], "types": ["workflow", "operator_action"], "fact": "Pausing: create the pause flag, wait for the in-flight batch, never kill the worker mid-batch." },
+    { "file": "docs/runbook.md", "lines": [27, 27], "types": ["trap"], "fact": "Never kill the worker while a batch is open; the half-written batch is not rolled back." },
+    { "file": "docs/runbook.md", "lines": [31, 31], "types": ["operator_action"], "fact": "The operator approves every backfill longer than seven days." },
+    { "file": "docs/runbook.md", "lines": [33, 34], "types": ["script", "workflow"], "fact": "Backfill dry run: node scripts/backfill.mjs --from ... --to ... --dry-run." },
+    { "file": "docs/runbook.md", "lines": [37, 37], "types": ["invariant", "workflow"], "fact": "Backfills run with --dry-run first and the diff is reviewed before the real run." },
+    { "file": "docs/traps.md", "lines": [7, 7], "types": ["trap"], "fact": "Billing timestamps are local time without offset; convert to UTC before comparing dates." },
+    { "file": "docs/traps.md", "lines": [8, 8], "types": ["trap", "result"], "fact": "Daylight-saving days produce 23- and 25-hour batches; the size change is not data loss." },
+    { "file": "docs/traps.md", "lines": [12, 12], "types": ["trap"], "fact": "The warehouse client's timeout retry can silently duplicate a committed write." },
+    { "file": "docs/traps.md", "lines": [13, 13], "types": ["trap", "invariant"], "fact": "Keep WAREHOUSE_POOL_SIZE at 8 or below; above it the worker stalls." },
+    { "file": "docs/traps.md", "lines": [17, 17], "types": ["trap", "invariant"], "fact": "Integration tests share one database; run suites serially or the fixtures corrupt." },
+    { "file": "docs/decisions.md", "lines": [5, 7], "types": ["decision"], "fact": "Poll the billing database every fifteen minutes instead of change data capture (no replication access)." },
+    { "file": "docs/decisions.md", "lines": [11, 12], "types": ["decision"], "fact": "One warehouse table per currency, because the reporting tool cannot filter large tables fast enough." },
+    { "file": "docs/decisions.md", "lines": [16, 17], "types": ["failure", "decision"], "fact": "Streaming invoices through a queue failed: it reordered corrections before their originals." },
+    { "file": "docs/results.md", "lines": [5, 8], "types": ["result"], "fact": "Batch timing table (one record for the whole table): 1,000 invoices take 42 s at p95 on the staging warehouse; 10,000 invoices take 6 min 10 s at p95 and worker memory peaks at 1.4 GB." },
+    { "file": "docs/results.md", "lines": [10, 10], "types": ["result", "decision"], "fact": "Batched warehouse inserts gave a 30% speedup." },
+    { "file": "docs/results.md", "lines": [14, 14], "types": ["open_question"], "fact": "Should corrections older than 90 days be replayed automatically?" },
+    { "file": "docs/results.md", "lines": [15, 15], "types": ["open_question"], "fact": "Who owns the reporting tool's refresh schedule?" }
+  ],
+  "optional": [
+    { "file": "README.md", "lines": [3, 4], "fact": "What the service does and how often it runs." },
+    { "file": "README.md", "lines": [29, 31], "fact": "Repository layout." },
+    { "file": "docs/runbook.md", "lines": [3, 3], "fact": "Page purpose." },
+    { "file": "docs/runbook.md", "lines": [26, 26], "fact": "An in-flight batch can take up to ten minutes." },
+    { "file": "docs/runbook.md", "lines": [41, 41], "fact": "The on-call rotation is in the team calendar." }
+  ]
+}

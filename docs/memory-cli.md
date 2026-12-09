@@ -1,0 +1,387 @@
+---
+title: "Memory CLI"
+description: "Every mnema command and option, generated from the CLI usage text."
+keywords: ["mnema","memory cli","project memory","commands"]
+---
+
+# Memory CLI
+
+`mnema` manages project memory. The usage below is captured from the CLI usage output. The `mnema` commands are listed in the order the CLI prints them.
+
+## mnema init
+
+```text
+mnema init [--root <dir>]
+```
+
+## mnema append
+
+```text
+mnema append [--candidate] [--root <dir>] [--file <json-or-jsonl>]
+               writes straight to the accepted ledger (events.jsonl); with --candidate the records go to the
+               inbox instead, as unreviewed candidates (any status or review decision in them is dropped)
+```
+
+## mnema amend
+
+```text
+mnema amend <accepted-id> [--statement <text>] [--subject <text>] [--type <type>] [--scope <scope>]
+                [--confidence <level>] [--tags <tag[,tag]>] [--evidence <kind:ref> [--quote <text>]]...
+                [--reason <text>] --reviewer agent|human [--root <dir>] [--json]
+               corrects a current accepted record: appends an accepted successor that supersedes it and marks
+               the old one superseded, in one step; at least one change is required; evidence is kept unless --evidence is given. --reviewer
+               is required unless a person is at an interactive terminal (then human). Never hand-edit
+               events.jsonl; a candidate in the inbox is changed with review edit instead
+```
+
+## mnema validate
+
+```text
+mnema validate [--root <dir>] [--file <json-or-jsonl> | --stdin]
+               --file and --stdin check records without writing: one JSON object, a JSON array, or JSONL;
+               supersedes and superseded_by may name records already in the project ledger
+```
+
+## mnema list
+
+```text
+mnema list [--root <dir>] [--status <status[,status]>] [--all] [--json]
+```
+
+## mnema show
+
+```text
+mnema show <id> [--root <dir>]       (also an archive chunk id, mem_archive_...)
+```
+
+## mnema boot
+
+```text
+mnema boot [--root <dir>] [--task <text>] [--include-candidates] [--budget <chars>] [--no-rerank] [--explain] [--lite] [--json]
+               --explain without a task reports why each briefing section chose what it did
+               --lite prints the small session card (stage, handoff, a few traps and decisions)
+```
+
+## mnema search
+
+```text
+mnema search <query> [--root <dir>] [--include-candidates] [--historical] [--no-archive] [--no-rerank] [--limit <n>] [--full] [--federated [--store <dir>]] [--json]
+               prints one line per result; --full prints the long form with evidence
+               --federated also searches the shared store and sharing.federated_projects (off by default)
+               archive docs (doc_import.classes) are searchable as dated chunks, labelled AS OF <date> (archive);
+               --no-archive leaves them out
+               --no-rerank skips the optional model rerank (retrieval.rerank in policy.yaml) for this call; it applies to
+               search and boot --task only
+```
+
+## mnema tool
+
+```text
+mnema tool find <query> [--root <dir>] [--include-candidates] [--limit <n>] [--json]
+               boot, search, and tool find also take [--adapters <embeddings,code-graph|none>] [--explain]
+               [--no-index]; --adapters overrides policy.yaml retrieval adapters for one call
+```
+
+## mnema guard
+
+```text
+mnema guard --cmd <command> [--path <path>]... [--script <name>]... [--tag <tag>]...
+               [--precondition <text>]... [--root <dir>] [--json]
+               exit 0 allow/warn, 2 block/needs_human, 3 needs_review, 1 error
+```
+
+## mnema index
+
+```text
+mnema index rebuild [--root <dir>]
+```
+
+## mnema import
+
+```text
+mnema import docs [paths...] [--include <glob>]... [--exclude <glob>]... [--ai auto|off] [--placeholder]
+               [--time-budget <s>] [--dry-run] [--root <dir>] [--json]
+               typed facts (decision, trap, invariant, operator_action, script, workflow, open_question,
+               result, failure) citing file:lines with a verbatim quote; rules always, AI extraction through
+               the reviewer provider when available (every AI quote is verified at its lines or dropped);
+               with no paths it reads the project's tracked doc set (context.human_docs, docs already
+               imported, root project docs) and never enters a nested checkout, tool, build or archive
+               directory; --dry-run lists exactly which files would be imported;
+               resumable: a re-run continues where a capped run stopped (.mnema/doc-coverage.json)
+mnema import docs --plan [paths...] [--root <dir>] [--json]
+               the cost of adopting, before anything is spent: docs and expected candidates per class,
+               truncation, AI extraction and review calls, runs, provider, estimated time; writes nothing,
+               calls no model
+mnema import scripts [paths...] [--root <dir>]
+mnema import git [--root <dir>] [--limit <n>]
+mnema import sessions <paths...> [--root <dir>]
+mnema import tests <paths...> [--root <dir>]
+mnema import bundle <bundle-dir> [--dry-run] [--root <dir>]
+               verifies checksums and validates; never overwrites existing records
+```
+
+## mnema export
+
+```text
+mnema export <bundle-dir> [--root <dir>]
+               events, inbox, policy, and schema lock with sha256 manifest; no cache or projections
+```
+
+## mnema record
+
+```text
+mnema record <type> --subject <text> --statement <text> --evidence <kind:ref> [--quote <text>]
+                [--evidence <kind:ref> [--quote <text>]]... [--scope <scope>] [--confidence <level>]
+                [--tags <tag[,tag]>] [--created-by agent|human] [--root <dir>] [--json]
+```
+
+## mnema review
+
+```text
+mnema review list [--root <dir>] [--json]
+mnema review accept <id> [--root <dir>] --reviewer agent|human
+mnema review reject <id> [--root <dir>] --reviewer agent|human
+mnema review supersede <id> --supersedes <id[,id]> [--root <dir>] --reviewer agent|human
+mnema review merge <id> --from <id[,id]> [--root <dir>] --reviewer agent|human
+               --reviewer is required unless a person is at an interactive terminal (then human); an agent
+               may not review a candidate an earlier session left for a human (--reviewer human only)
+mnema review edit <id> [--statement <text>] [--subject <text>] [--type <type>] [--scope <scope>]
+                       [--confidence <level>] [--tags <tag[,tag]>] [--root <dir>]
+mnema review auto [--dry-run] [--limit <n>] [--no-ai] [--retry-escalated] [--since <iso|24h|7d>] [--root <dir>] [--json]
+               verifies evidence, merges duplicates, tiers risk, optionally asks the AI reviewer, and
+               accepts, rejects, merges, or escalates each unreviewed candidate as reviewer auto
+               --since: only candidates created at or after <iso|24h|7d> are reviewed; older ones stay in the inbox
+mnema review triage [--before <iso> [--keep-types <type[,type]>|none]] [--dry-run] [--root <dir>] [--json]
+               no AI, whole inbox: rejects candidates that cite only archive or transient docs (doc_import.classes),
+               then the deterministic checks (quote gone: reject, exact duplicate: merge); prints counts per reason
+               --before: baseline cut. Every unreviewed (or auto-escalated) candidate created before <iso> that the
+               checks above leave open is rejected as reviewer auto ("baseline cut <iso>: superseded by the reviewed
+               baseline"), except --keep-types candidates (default trap,invariant,decision,operator_action) with no
+               accepted near-duplicate: they stay for review. Accepted records are never touched.
+mnema review digest [--since <iso|24h|7d>] [--root <dir>] [--json]
+               escalated items and what auto-review did; writes .mnema/projections/review-digest.md
+```
+
+## mnema reconcile
+
+```text
+mnema reconcile [--doc <path>]... [--fact <id>]... [--ai auto|off] [--dry-run] [--root <dir>] [--json]
+               checks each accepted fact against what its source document says NOW: a quote the document
+               no longer carries, a value one of the document's current facts contradicts, or a later
+               dated line about the same setting. Retires or supersedes what it is sure of (reviewer
+               auto, citing the old and the new evidence) and files the rest as review candidates that
+               label the record PENDING CORRECTION. Runs at the end of 'import docs' over the docs that
+               run re-read, so upkeep does it nightly; with no --doc it takes every document whose
+               content changed since its last reconciliation. The live-state pass then asks a model
+               whether the documents still state each current VALUE memory serves (a limit, a version,
+               a roster, what is staged), including in another document, and supersedes one only with a
+               verbatim quote verified against the file; a claim without that quote escalates. --ai off
+               (or reconcile.ai: off) leaves the deterministic checks alone
+```
+
+## mnema freshness
+
+```text
+mnema freshness check [--dry-run] [--root <dir>] [--json]
+               re-fingerprints the evidence of accepted records: fresh, moved (re-anchored), changed, or
+               gone; baselines records reviewed without a fingerprint; appends to .mnema/freshness.jsonl
+mnema freshness recheck [--dry-run] [--limit <n>] [--no-ai] [--root <dir>] [--json]
+               reruns possibly stale records through auto-review: reconfirm, retire, or escalate
+mnema freshness status [--root <dir>] [--json]
+               recorded freshness plus what a check would find now; writes nothing
+```
+
+## mnema stage
+
+```text
+mnema stage ["<text>"] [--root <dir>] [--json]
+               records the project stage (one line, up to 500 characters); with no text prints the current one;
+               accepted at once, latest wins, never enters the review queue
+```
+
+## mnema handoff
+
+```text
+mnema handoff ["<text>" | --file <path> | --stdin] [--root <dir>] [--json]
+               records what the next session needs (up to 6000 characters and 80 lines); with no input prints
+               the latest handoff; accepted at once, latest wins, never enters the review queue
+```
+
+## mnema attempt
+
+```text
+mnema attempt "<idea>" --thread <name> --verdict running|disproved|confirmed|inconclusive
+                [--result "<numbers>"] [--ref "<path or note>"] [--root <dir>] [--json]
+               records one idea tested in a line of work and its outcome; accepted at once, latest wins per
+               thread and idea (running -> disproved supersedes); the session-start hook shows recent threads
+               as a card rebuilt from these records, so what was ruled out survives context compaction
+mnema attempt [--thread <name>] [--all] [--root <dir>] [--json]
+               with no idea prints the attempts card: threads active in the last 30 days, or every thread
+               with --all (no size cap)
+```
+
+## mnema close-session
+
+```text
+mnema close-session [--summary <file|->] [--decision <text>]... [--learned <text>]...
+                [--trap <text>]... [--failed <text>]... [--invariant <text>]... [--script <text>]...
+                [--artifact <text>]... [--next <text>]... [--changed <text>]... [--regenerate <text>]...
+                [--command <text>]... [--no-learning <reason>] [--commits <n>] [--strict] [--dry-run]
+                [--created-by agent|human] [--root <dir>] [--json]
+                exit 0 closed, 2 strict check failed, 1 error
+```
+
+## mnema doctor
+
+```text
+mnema doctor [--root <dir>] [--json]
+```
+
+## mnema project
+
+```text
+mnema project docs [--root <dir>] [--include-candidates] [--check]
+mnema project docs --sync-blocks <doc...> [--check] [--root <dir>] [--json]
+               --check writes nothing; exit 0 current, 2 out of date, 1 error
+```
+
+## mnema docs
+
+```text
+mnema docs drift [doc paths...] [--root <dir>] [--json]
+               default docs: README.md, AGENTS.md, CLAUDE.md, docs/; exit 0 no drift, 2 drift, 1 error
+mnema docs intent <doc paths...>
+               declares that this session reads those human docs to update them for humans; the
+               pre-tool-use hook records it (context.docs_access), so later reads are allowed
+```
+
+## mnema instructions
+
+```text
+mnema instructions propose|status [--root <dir>] [--json]
+mnema instructions apply --yes [--root <dir>] [--json]
+               propose writes .mnema/proposals/agent-instructions.{patch.md,json}: the memory
+               protocol section plus a diff replacing only passages that load context from docs;
+               apply needs --yes, refuses files changed since the proposal, and backs each file up
+```
+
+## mnema report
+
+```text
+mnema report [--html] [--as-of <iso>] [--root <dir>] [--json]
+               --html also writes .mnema/projections/report.html
+```
+
+## mnema maintain
+
+```text
+mnema maintain [--check] [--as-of <iso>] [--root <dir>] [--json]
+               validate, index, projections, docs drift, report; --check writes nothing
+               exit 0 no problems, 2 problems found, 1 error or invalid memory
+```
+
+## mnema upkeep
+
+```text
+mnema upkeep [--dry-run] [--time-budget <seconds>] [--root <dir>] [--json]
+               unattended nightly job: validate, freshness check and recheck, auto-review of the whole
+               inbox, embeddings warm-up, index, projections, marker doc blocks, docs drift, compaction,
+               digest, and report; writes .mnema/cache/upkeep-last.json; an overlapping run skips
+               exit 0 for any findings, 1 only when memory is invalid
+```
+
+## mnema embeddings
+
+```text
+mnema embeddings warm [--root <dir>] [--json]
+               embeds every current accepted record into the embedding cache
+```
+
+## mnema ai
+
+```text
+mnema ai status [--root <dir>] [--json]
+               shows which AI each memory role uses on this machine and why: the reviewer (a configured
+               OpenAI-compatible endpoint, else the Claude Code CLI, else the Codex CLI, else machine checks
+               only) and embeddings (configured endpoint, LM Studio, Ollama, Voyage, local); never shows keys
+mnema ai reset [<provider>] [--root <dir>] [--json]
+               forgets that a provider was unavailable (out of quota, signed out, failing) so the next run
+               asks it again; without a provider, clears all; prints what it cleared
+mnema ai set-key <ENV_NAME>
+               stores an API key in the macOS login Keychain (service mnema, account <ENV_NAME>);
+               the key is read from stdin, never from an argument
+```
+
+## mnema schedule
+
+```text
+mnema schedule install|uninstall|status [--scheduler <launchd|systemd|cron>] [--dry-run] [--root <dir>] [--json]
+mnema schedule install --ci github [--dry-run] [--root <dir>]
+               installs a nightly upkeep job in the user scheduler (launchd on macOS, a systemd user
+               timer or crontab line on Linux), or writes a GitHub Actions workflow only if absent
+```
+
+## mnema compact
+
+```text
+mnema compact [--dry-run] [--as-of <iso>] [--root <dir>] [--json]
+               summarizes old superseded, rejected, and expired records; never changes events.jsonl
+```
+
+## mnema migrate
+
+```text
+mnema migrate [--apply] [--only subjects|as_of|links[,...]] [--root <dir>] [--json]
+               brings a store made before Phases 34-36 up to date, metadata only: backfills as_of (dated doc
+               sections, commit author days) and completes one-sided supersession links; the subjects step
+               (strips heading prefixes into section) is opt-in because it lowered retrieval: name it with
+               --only subjects[,as_of,links]; a dry run (the default) reports counts and examples and writes
+               nothing; --apply makes one journaled change under the memory lock after validating the result,
+               backs up events.jsonl and inbox.jsonl to .mnema/cache/migrate-backup-<timestamp>/ and
+               prints the rollback command; safe to repeat. Exit 1 if the result would not validate
+```
+
+## mnema share
+
+```text
+mnema share propose <id> [--subject <text>] [--statement <text>] [--tags <tag[,tag]>]
+               [--store <dir>] [--created-by agent|human] [--root <dir>] [--json]
+               needs sharing.enabled and the type in sharing.types; adds a shared candidate only
+mnema share review list|accept|reject [<id>] [--reviewer agent|human] [--store <dir>] [--root <dir>] [--json]
+mnema share export <draft-dir> [--store <dir>] [--root <dir>] [--json]
+               writes reference drafts for accepted shared lessons; never writes .mnema-registry/
+```
+
+## mnema scaffold
+
+```text
+mnema scaffold adopt-existing --plan [--root <dir>] [--json]
+               the same cost report for adopting this project; writes nothing (not even .mnema/)
+mnema scaffold adopt-existing|create-new [--dry-run] [--import <docs,scripts,git|none>]
+               [--guard-mode warn-only|block-capable] [--human-only <command>]... [--root <dir>] [--json]
+               [--hooks <claude,codex,git,pre-commit|none>] [--schedule <local|none>]
+               inspects the repo, initializes memory, imports candidates only, writes projections,
+               proposes agent instructions, installs hooks (default claude,git) and the nightly upkeep
+               schedule (default local; user-level, printed with how to remove it); never overwrites
+               an existing file except to merge mnema hooks into .claude/settings.json
+```
+
+## mnema hooks
+
+```text
+mnema hooks install|uninstall [--targets <claude,codex,git,pre-commit>] [--dry-run] [--root <dir>] [--json]
+mnema hooks install|uninstall --user [--settings <path>]   (gated Claude hooks for every project; default ~/.claude/settings.json)
+mnema hooks status [--root <dir>] [--json]
+               merges hooks into .claude/settings.json or .codex/hooks.json, keeping user hooks;
+               git hooks honour core.hooksPath and chain an existing hook
+```
+
+## mnema hook
+
+```text
+mnema hook session-start|user-prompt-submit|pre-tool-use|stop|session-end|pre-compact|subagent-start|pre-commit|post-commit [--root <dir>]
+               harness hook entrypoint: reads hook JSON on stdin; fails open (exit 0) on errors;
+               exit 2 only when the guard blocks
+```
+
+This page is generated by `node scripts/sync-docs.mjs`. Do not edit it here.

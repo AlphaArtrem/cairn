@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+.mnema/cache/
+.mnema/bin/
+coverage/
+website/node_modules/
+website/build/
+website/.docusaurus/

@@ -1,0 +1,34 @@
+{
+  "description": "Phase 8 retrieval evaluation. Each query runs through mnema search with default filters against the retrieval-eval corpus, once per adapter configuration. Metrics are recall@k (share of relevant ids in the top k, averaged over queries) and MRR (reciprocal rank of the first relevant id, averaged). No optional configuration may score below the baseline, and must_not_include ids (superseded, rejected, or candidate records) may never appear. Since Phase 28 the BM25F scorer answers all fourteen queries at rank 1 on its own, so this corpus no longer separates the configurations; retrieval-eval-paraphrase.json (queries that share no word with their target) and retrieval-eval-large.json (a few hundred records with distractors) are what still do.",
+  "corpus": "retrieval-eval.events.jsonl",
+  "k": 3,
+  "limit": 10,
+  "configurations": {
+    "baseline": "none",
+    "embeddings": "embeddings",
+    "code-graph": "code-graph",
+    "all": "embeddings,code-graph"
+  },
+  "minimums": {
+    "baseline": { "recall_at_k": 1, "mrr": 0.95 },
+    "embeddings": { "recall_at_k": 1, "mrr": 0.96 },
+    "code-graph": { "recall_at_k": 1, "mrr": 0.95 },
+    "all": { "recall_at_k": 1, "mrr": 1 }
+  },
+  "queries": [
+    { "id": "lexical-script", "kind": "lexical", "query": "migration runner", "relevant": ["mem_retrieval_0003"] },
+    { "id": "lexical-current-decision", "kind": "lexical", "query": "cache invalidation", "relevant": ["mem_retrieval_0002"], "must_not_include": ["mem_retrieval_0001", "mem_retrieval_0009", "mem_retrieval_0010"] },
+    { "id": "lexical-workflow", "kind": "lexical", "query": "release checklist", "relevant": ["mem_retrieval_0008"] },
+    { "id": "lexical-failure", "kind": "lexical", "query": "timezone regression", "relevant": ["mem_retrieval_0006"] },
+    { "id": "lexical-operator", "kind": "lexical", "query": "who can restore production", "relevant": ["mem_retrieval_0013"] },
+    { "id": "lexical-symbol", "kind": "lexical", "query": "loadTenantContext", "relevant": ["mem_retrieval_0007"] },
+    { "id": "rejected-stays-out", "kind": "lexical", "query": "caching tenant data", "relevant": ["mem_retrieval_0007"], "must_not_include": ["mem_retrieval_0010"] },
+    { "id": "morphology-migrating", "kind": "morphology", "query": "migrating the schema", "relevant": ["mem_retrieval_0003"] },
+    { "id": "morphology-regenerating", "kind": "morphology", "query": "regenerating the changelog", "relevant": ["mem_retrieval_0008"] },
+    { "id": "morphology-speeding", "kind": "morphology", "query": "speeding up dashboard queries", "relevant": ["mem_retrieval_0011"] },
+    { "id": "morphology-applies", "kind": "morphology", "query": "which command applies migrations", "relevant": ["mem_retrieval_0003"] },
+    { "id": "code-sibling-file", "kind": "code-reference", "query": "src/cache/ttl.ts", "relevant": ["mem_retrieval_0002"], "must_not_include": ["mem_retrieval_0001"] },
+    { "id": "code-sibling-edit", "kind": "code-reference", "query": "edit src/format/numbers.ts", "relevant": ["mem_retrieval_0006"] },
+    { "id": "code-test-file", "kind": "code-reference", "query": "is it safe to run orders.test.mjs concurrently", "relevant": ["mem_retrieval_0005"] }
+  ]
+}

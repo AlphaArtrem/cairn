@@ -1,0 +1,186 @@
+---
+title: Which AI It Uses
+description: How project memory picks an AI reviewer and an embeddings provider, with no API key required, and how to check, configure, or turn them off.
+sidebar_position: 7
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Which AI It Uses
+
+Project memory works without any AI. Two optional roles make it better when an AI is available:
+
+- **The AI reviewer** reads a candidate and its evidence and says whether the evidence supports it. Automatic review, freshness rechecks, and semantic confirmations use it. Without one, high-risk candidates wait for a person.
+- **Embeddings** turn records into vectors for meaning-based search, near-duplicate detection, and the semantic step of the guard. Without a model, the built-in offline `local` provider is used.
+
+Both default to `auto`: use what this machine already has. **No API key is required.**
+
+## Check What Your Machine Uses
+
+```bash
+mnema ai status          # or --json
+```
+
+It prints the order it tried, what it picked for each role, and why. It never prints a key, only whether each known key name is set in the environment or the Keychain. Output on a machine with nothing configured:
+
+```text
+## AI reviewer (auto-review, freshness recheck, semantic confirmation)
+
+Provider: none (no usable OpenAI-compatible endpoint, signed-in Claude Code CLI, or signed-in Codex CLI).
+Policy: auto_review.ai.provider auto.
+Limits: at most 10 reviewer call(s) per run; in-session review on (up to 5 low-risk item(s), once per session).
+Order checked:
+  - openai: skipped (no OpenAI-compatible endpoint configured)
+  - claude-cli: skipped (...)
+  - codex-cli: skipped (...)
+  - none: used (machine checks only; high-risk items escalate)
+
+## Embeddings
+
+Semantic retrieval: on. Policy provider: auto.
+Order checked:
+  - openai: skipped (no OpenAI-compatible embeddings endpoint configured)
+  - lmstudio: skipped (...)
+  - ollama: skipped (ollama is not reachable (request failed (network error)))
+  - voyage: skipped (VOYAGE_API_KEY is not set)
+  - local: used (built-in offline provider)
+
+## Keys (values are never shown)
+
+- MNEMA_AI_API_KEY: not set
+- ANTHROPIC_API_KEY: not set
+  ...
+```
+
+## The Order
+
+| Role | With `auto`, the first available wins |
+| --- | --- |
+| AI reviewer | 1. an OpenAI-compatible endpoint you configured (with a key, or on loopback); 2. the Claude Code CLI, signed in; 3. the Codex CLI, signed in; 4. none (machine checks only) |
+| Embeddings | 1. your OpenAI-compatible embeddings endpoint; 2. LM Studio at `http://127.0.0.1:1234/v1` with an embedding model (Qwen3-Embedding preferred, then nomic-embed-text); 3. Ollama with `nomic-embed-text`; 4. Voyage AI with `VOYAGE_API_KEY`; 5. the offline `local` provider |
+
+Under `auto`, a provider that memory has recorded as unavailable (see [When A Provider Runs Out](#when-a-provider-runs-out)) is skipped, and `ai status` says why: `claude-cli: skipped (unavailable until <time> (quota); ...)`. If every usable provider is unavailable, the first one is still chosen, so callers defer instead of deciding without a reviewer; it is never resolved to `none`. If a provider runs out in the middle of a run, the reviewer switches once, to the next available provider, and retries that request there. The new provider uses its own configured or default model, never the old one's. Run summaries then report `ai_providers` (in order) and `ai_switch`, and print `AI: codex-cli unavailable until <time>; continued on claude-cli`. A provider set in the project policy (`auto_review.ai.provider`) or pinned with `MNEMA_AI_PROVIDER` or the user config `ai.provider` is never replaced: it defers and stops as before. `mnema ai status` shows the choice `auto` makes now, such as `auto → claude-cli (codex-cli unavailable until <time> (quota))`.
+
+The Claude Code or Codex CLI uses your existing login, so no key is needed. The CLI is found through `MNEMA_CLAUDE_BIN` / `MNEMA_CODEX_BIN` (a path, or `none` to disable), then `PATH` and common install directories, then on macOS the newest Claude Code build bundled with the Claude desktop app (`~/Library/Application Support/Claude/claude-code/<version>/<build-hash>/claude.app/Contents/MacOS/claude`; within a version, a hash directory holding a `.verified` file wins, then the newest binary, and the older `<version>/claude.app` layout is a fallback). A CLI that reports itself signed out is skipped; sign it in with `claude auth login` (or `claude setup-token` for a long-lived token) or `codex login`. `ANTHROPIC_API_KEY` on its own selects nothing.
+
+When a CLI reviewer runs, it runs headless in an empty temporary directory outside the project, with no tools, no MCP servers, no API keys in its environment, and `MNEMA_HOOKS_DISABLED=1` so it cannot fire the project's hooks.
+
+:::caution[Not yet verified with a live reviewer]
+A signed-in `claude -p` review and the Codex CLI reviewer have not been run for real; the one live attempt found the desktop-bundled Claude Code signed out. A local LM Studio chat model completed one review. Tests cover every tier with fake CLIs and mocked endpoints. See [Current Limitations](./index.md#current-limitations).
+:::
+
+## What Leaves The Machine
+
+:::warning[Redacted evidence goes to the reviewer you use]
+When an AI reviewer runs, it receives the candidate, each evidence entry's machine status and a redacted excerpt (8,000 characters in total by default), and up to five related accepted records. A batched review sends the redacted text of one doc section (up to the same cap) and each candidate's statement and quote instead. With embeddings from a remote endpoint or Voyage, record text is sent there too. Local providers (LM Studio, Ollama, `local`) keep everything on the machine.
+
+To keep project content on the machine, set `auto_review.ai.provider` to `none` and `retrieval.adapters.embeddings.provider` to `local` (or `lmstudio` / `ollama`) in `.mnema/policy.yaml`.
+:::
+
+The model's answer is treated as untrusted. Anything other than exactly one JSON object with a valid verdict, confidence, and reason (refusals, truncated answers, timeouts, errors) escalates the candidate to a person. Evidence is sent as data inside a delimited block, and no answer can override a machine contradiction. A run makes at most `auto_review.ai.max_reviews_per_run` reviewer calls (default 10; upkeep shares one budget across recheck and auto-review); the rest wait for the next run. A call reviews up to `auto_review.ai.batch_size` candidates (default 25) that cite the same doc section, so ten calls can review a few hundred candidates; set `batch_size` to `1` for one candidate per call. A batched answer is held to the same rules: one JSON object, unknown ids ignored, the first entry for an id kept, and any candidate without a valid verdict reviewed again on its own.
+
+## Use An API Instead
+
+Configure tier 1 in `~/.mnema/config.json`. It holds non-secret settings only; credential-looking fields are refused:
+
+```json
+{
+  "version": 1,
+  "ai": { "endpoint": { "base_url": "https://api.anthropic.com/v1", "model": "claude-haiku-4-5", "escalation_model": "claude-opus-5" } },
+  "embeddings": { "endpoint": { "base_url": "https://api.openai.com/v1", "model": "text-embedding-3-small" } }
+}
+```
+
+The example points the reviewer at Anthropic's OpenAI-compatible endpoint, which takes `ANTHROPIC_API_KEY`. DeepSeek (`https://api.deepseek.com/v1`, `DEEPSEEK_API_KEY`), OpenAI (`OPENAI_API_KEY`), OpenRouter (`OPENROUTER_API_KEY`), and a local LM Studio chat model (`http://127.0.0.1:1234/v1`, no key) work the same way.
+
+The same settings can come from the environment: `MNEMA_AI_BASE_URL`, `MNEMA_AI_MODEL`, `MNEMA_AI_ESCALATION_MODEL`, and the matching `MNEMA_EMBEDDINGS_*` variables. `MNEMA_AI_PROVIDER` pins one reviewer provider. A project policy can also name an endpoint (`auto_review.ai.endpoint`), but then only that provider's well-known key is sent, never your `MNEMA_AI_API_KEY`, so a policy committed by someone else cannot redirect your personal key.
+
+## Setting A Key
+
+Keys are read at call time from the environment or, on macOS, the login Keychain. They cannot be put in the policy or in `~/.mnema/config.json`, are never passed on a command line, and never appear in output, logs, or memory files.
+
+<Tabs groupId="os">
+<TabItem value="macos" label="macOS" default>
+
+Store the key in the login Keychain, so hooks, manual runs, and the nightly launchd job all find it:
+
+```sh
+pbpaste | mnema ai set-key MNEMA_AI_API_KEY
+# or run without a pipe and paste at the hidden prompt:
+mnema ai set-key DEEPSEEK_API_KEY
+```
+
+The key is read from stdin only and stored as service `mnema`, account `<ENV_NAME>`. Passing the key as an argument is refused. Remove it with:
+
+```sh
+security delete-generic-password -s mnema -a <ENV_NAME>
+```
+
+</TabItem>
+<TabItem value="linux" label="Linux">
+
+`ai set-key` is macOS-only. Export the key in the environment the harness starts from:
+
+```sh
+export MNEMA_AI_API_KEY=...
+```
+
+Hooks inherit the harness environment. The nightly job does not read your shell profile, so a key exported there does not reach scheduled runs; a signed-in CLI or a loopback endpoint such as LM Studio needs no key and works in both.
+
+</TabItem>
+<TabItem value="windows" label="Windows">
+
+`ai set-key` is macOS-only, and there is no scheduler support. Set the key as an environment variable for the shell (Git Bash or WSL) that starts your harness.
+
+</TabItem>
+</Tabs>
+
+## Explicit Providers
+
+`auto_review.ai.provider` in `.mnema/policy.yaml` accepts these values (the scaffold writes `auto`):
+
+| Provider | Behaviour |
+| --- | --- |
+| `none` (default without the section) | Machine checks only; high-risk candidates escalate. |
+| `auto` | The first available of `openai`, `claude-cli`, `codex-cli`, then `none`. |
+| `openai` | An OpenAI-compatible `POST <base_url>/chat/completions` endpoint (OpenAI, DeepSeek, Anthropic's OpenAI-compatible endpoint, OpenRouter, LM Studio, and similar), with the endpoint's model and escalation model, a per-call timeout, retries, and a response cap. |
+| `claude-cli` | `claude -p --output-format json` headless on the owner's login, in an empty temporary directory, with no tools, no MCP servers, hooks disabled, and `claude-haiku-4-5-20251001` / `claude-opus-5` (configurable). |
+| `codex-cli` | `codex exec --sandbox read-only` headless on the owner's login, in an empty temporary directory, reading the final message from `--output-last-message`. |
+| `anthropic` (explicit only) | Messages API with `ANTHROPIC_API_KEY`, `claude-haiku-4-5-20251001` for low risk and `claude-opus-5` for high risk (both configurable), a per-call timeout, up to 2 retries on 408/409/429/5xx/529 and network errors, and a 64 KB response cap. |
+| `command` | Runs a local argv without a shell: JSON on stdin (`instructions`, `input`, and the structured `request`), one `{"verdict", "confidence", "reason"}` object on stdout. |
+
+`retrieval.adapters.embeddings.provider` accepts `auto`, `openai`, `lmstudio`, `ollama`, `voyage`, `local`, or `command`. Every field is listed in [Memory configuration](./memory-config.md), and the `workspace:project-memory-policy` reference explains them in its Auto Review, Retrieval, and Which AI It Uses sections.
+
+## When A Provider Runs Out
+
+A provider that is out of quota, logged out, or whose CLI keeps failing is asked once and then left alone. After a failed call, memory reads what the provider said (an error status, a CLI's error output) and sorts it into one of four causes:
+
+| Cause | Examples | What happens |
+| --- | --- | --- |
+| `quota` | "You've hit your usage limit", HTTP 429 or 403 with a quota or billing message | Unavailable until the reset time in the message (an ISO timestamp, "try again in 2 hours 5 minutes", "resets 3pm"), else `auto_review.ai.cooldown_minutes` (60). |
+| `auth` | "not logged in", HTTP 401, an invalid key | Unavailable for `cooldown_minutes`. |
+| `failing` | A CLI that exits non-zero and says nothing recognisable | Unavailable for 15 minutes, after two failing calls in a row. |
+| `timeout`, `other` | A slow call, a garbled answer, a network error | Never marks the provider unavailable. |
+
+The note is kept in `.mnema/cache/ai-health.json` (a local cache), with a one-line reason that has anything key-shaped removed. While it lasts, every AI caller (auto-review, doc extraction, the freshness recheck, reconciliation, the semantic check) makes no call, in this run and in later ones. They defer instead of deciding: candidates stay unreviewed, doc sections stay undone, records stay due for a recheck. Nothing is escalated, retired, or marked done because the provider was away. Work that needs no AI (machine-verified inventory, evidence that is contradicted, exact duplicates, deterministic doc rules) carries on. A run costs at most one call to an exhausted provider, or two for a CLI that only fails.
+
+`mnema ai status` shows each provider as available, or as `unavailable until <time> (<cause>): <reason>`. Run summaries report `ai_calls`, `ai_failures` by cause, and, when a run stopped, `ai_unavailable` with the provider, cause, and time. After the time passes, the next call goes through, and a success clears the note. To ask again sooner (after signing in, say), run `mnema ai reset <provider>`; without a provider name it clears every note, and it prints what it cleared or `nothing to clear`.
+
+An escalation an older version wrote because a reviewer call failed ("AI reviewer failed: ...") is reviewed once more on the next run with a working provider, without `--retry-escalated`.
+
+Auto-review runs up to `auto_review.ai.concurrency` batch calls at once (default 3). With `auto` and several calls in flight when the provider runs out, they share the one fallback to the next provider, and a late failure from the provider that was left never marks the one now in use. Parallel calls multiply short-term quota use: three calls at once spend a five-hour or per-minute allowance about three times as fast, though the total is the same. On a small plan, lower `concurrency` (`1` is one at a time).
+
+## Rerank Through The Reviewer
+
+`retrieval.rerank.provider: "ai"` ([Optional rerank](./memory-and-docs.md#how-search-orders-answers)) runs the search rerank through this same reviewer, so it follows the same provider choice, the same `ai-health.json` note and the same fallback. A search never calls a provider the note says is out of quota or signed out; it runs without the rerank and says so. Because each rerank is a real call, `retrieval.rerank.when` (skip clear results), `cache_days` (never ask the same thing twice) and `max_calls_per_day` (a daily cap, 40 by default) keep it small; `mnema ai status` shows today's use. The rerank is never started from a hook, the guard, or inside a headless reviewer.
+
+## In-Session Review
+
+When a low-risk candidate escalates only because the AI reviewer failed or was unavailable (a signed-out CLI, a network error, a timeout), the Stop hook asks the working agent once per session to review up to `auto_review.in_session_limit` (default 5) of them with the `mnema_review` MCP tool, recorded with reviewer `agent`. It never offers high-risk items, never fires while Claude Code reports `stop_hook_active`, and an agent cannot accept a candidate auto-review tiered high. Each candidate is offered to one session only; what that session leaves unreviewed is left for a human and agents can no longer review it (see [Hooks And The Guard](./hooks-and-guard.md)). Turn it off with `"in_session_review": false` under `auto_review`.
+
+A headless reviewer (the Claude Code or Codex CLI run for auto-review, or a command provider) runs with `MNEMA_HEADLESS_REVIEWER=1`. `mnema` refuses every write from such a process: `review` decisions, `append`, `record`, `close-session`, and the MCP write tools fail with `review.headless_refused`, and reads still work. This matters for Codex, which has no option to turn off the MCP servers in the user's config (`-c mcp_servers={}` merges instead of replacing); the variable only reaches an mnema MCP server if Codex passes its environment to it.
+
+## Turning Discovery Off
+
+`MNEMA_DISCOVERY=off` turns off CLI discovery, the LM Studio probe, the user config, and Keychain reads. Use it in CI and tests, where nothing on the machine should be picked up. The memory test suite sets it for every test.
