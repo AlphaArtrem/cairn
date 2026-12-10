@@ -70,7 +70,7 @@ test('mcpConfigPath resolves each client on darwin, win32, and linux', () => {
   for (const ctx of [darwin, linux]) {
     assert.equal(mcpConfigPath('codex', ctx).path, posix.join(ctx.home, '.codex', 'config.toml'));
     assert.equal(mcpConfigPath('gemini-cli', ctx).path, posix.join(ctx.home, '.gemini', 'settings.json'));
-    assert.equal(mcpConfigPath('antigravity', ctx).path, posix.join(ctx.home, '.gemini', 'antigravity', 'mcp_config.json'));
+    assert.equal(mcpConfigPath('antigravity', ctx).path, posix.join(ctx.home, '.gemini', 'config', 'mcp_config.json'));
   }
   assert.equal(mcpConfigPath('codex', win).path, win32.join('C:\\Users\\a', '.codex', 'config.toml'));
   assert.equal(mcpConfigPath('codex', { ...linux, env: { CODEX_HOME: '/x/codex' } }).path, posix.join('/x/codex', 'config.toml'));
@@ -137,6 +137,17 @@ test('invalid JSON is refused and left untouched', async (t) => {
   assert.match(r.changes[0].reason, /invalid JSON/);
   assert.equal(r.warnings.length, 1);
   assert.equal(await readFile(file, 'utf8'), '{ nope');
+});
+
+test('an empty config file (as Antigravity creates it) is filled in, not refused', async (t) => {
+  const s = await sandbox(t);
+  const file = mcpConfigPath('antigravity', { root: s.root, scope: 'project', env: s.env, platform: 'darwin', home: s.home }).path;
+  await mkdir(join(file, '..'), { recursive: true });
+  await writeFile(file, '');
+  const r = await applyMcp(s.root, { ...s, clients: ['antigravity'], scope: 'project', action: 'install' });
+  assert.equal(r.changes[0].result, 'updated');
+  assert.equal(r.warnings.length, 0);
+  assert.deepEqual((await readJson(file)).mcpServers.mnema.args.slice(-2), ['--root', s.root]);
 });
 
 test('user-level files get a .mnema-backup before the first change only', async (t) => {

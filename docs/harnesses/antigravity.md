@@ -17,7 +17,7 @@ npx mnema setup --apps antigravity
 | File | What |
 | --- | --- |
 | `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (`--scope user`; respects `GEMINI_CONFIG_DIR`) | Mnema's hooks under a `mnema` key, next to any other hook bundles. |
-| `~/.gemini/antigravity/mcp_config.json` | The `mnema` MCP server. Antigravity has one config file for all projects, so the entry carries `--root <project>` and the full path to `node`. Setup keeps an entry that points at another project unless you pick Antigravity to repoint it. |
+| `~/.gemini/config/mcp_config.json` | The `mnema` MCP server, read by both the app and `agy`. Antigravity has one config file for all projects, so the entry carries `--root <project>` and the full path to `node`. Setup keeps an entry that points at another project unless you pick Antigravity to repoint it. An empty file (Antigravity creates one) is filled in. Older Antigravity builds used `~/.gemini/antigravity/mcp_config.json`; Antigravity moves it to the new path itself. |
 
 The hooks:
 
@@ -26,6 +26,8 @@ The hooks:
 - `PreToolUse` (`run_command`, `edit_file`, `write_file`, `read_file`): runs the guard.
 - `PostInvocation`: delivers non-blocking guard notes.
 - `Stop`: captures session outcomes, scripts and repeated failures.
+
+`agy` runs the same project hooks and MCP server as the app; check with `agy mcp list`.
 
 User-level hooks refuse symlinks and other unsafe files, and ignore untrusted environment overrides.
 
