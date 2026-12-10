@@ -544,6 +544,48 @@ test('the transcript parser extracts commands, edits, new scripts, and lasting f
   assert.deepEqual(parseTranscript('').failures, []);
 });
 
+// Codex in code mode runs tools from one JavaScript `exec` call, so the
+// response items carry no shell calls or patches; the structured
+// `item_completed` events (CommandExecution, FileChange) do.
+function codexItem(item) {
+  return JSON.stringify({ type: 'event_msg', payload: { type: 'item_completed', thread_id: 't', turn_id: 'u', item } });
+}
+
+test('the transcript parser reads Codex code-mode sessions from their completed items', () => {
+  const root = '/work/project';
+  const shell = (script) => ['/bin/zsh', '-lc', script];
+  const text = [
+    JSON.stringify({ type: 'session_meta', payload: { id: 'x' } }),
+    JSON.stringify({ type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', call_id: 'c1', input: 'text(await tools.exec_command({cmd:"make test"}))' } }),
+    codexItem({ type: 'CommandExecution', id: 'exec-1', command: shell('make test'), status: 'failed', aggregated_output: 'FAIL test/db.test.js\n', exit_code: 2 }),
+    JSON.stringify({ type: 'response_item', payload: { type: 'custom_tool_call_output', call_id: 'c1', output: '[{"type":"input_text","text":"Script completed"}]' } }),
+    codexItem({ type: 'CommandExecution', id: 'exec-2', command: shell('ls -la'), status: 'completed', aggregated_output: '.\n', exit_code: 0 }),
+    codexItem({ type: 'CommandExecution', id: 'exec-3', command: shell('rm -rf /'), status: 'declined', aggregated_output: '', exit_code: null }),
+    codexItem({ type: 'FileChange', id: 'exec-4', status: 'completed', changes: {
+      '/work/project/bin/release.sh': { type: 'add', content: 'echo\n' },
+      '/work/project/README.md': { type: 'update', unified_diff: '@@', move_path: null },
+      '/work/project/old.md': { type: 'update', unified_diff: '@@', move_path: '/work/project/docs/new.md' },
+    } }),
+    codexItem({ type: 'FileChange', id: 'exec-5', status: 'failed', changes: { '/work/project/never.md': { type: 'add', content: '' } } }),
+    codexItem({ type: 'McpToolCall', id: 'exec-6', server: 'mnema', tool: 'mnema_boot', status: 'completed' }),
+  ].join('\n');
+  const parsed = parseTranscript(text, { root });
+  assert.equal(parsed.format, 'codex');
+  assert.deepEqual(parsed.commands, ['make test', 'ls -la'], 'a declined command never ran');
+  assert.deepEqual(parsed.files, ['bin/release.sh', 'README.md', 'old.md', 'docs/new.md'], 'a failed change edited nothing');
+  assert.deepEqual(parsed.scripts, ['bin/release.sh']);
+  assert.deepEqual(parsed.failures, [{ command: 'make test', error: 'FAIL test/db.test.js', key: 'make test', count: 1 }]);
+
+  // A rollout that also has the older function_call shape for the same work
+  // is not counted twice.
+  const both = [
+    JSON.stringify({ type: 'response_item', payload: { type: 'function_call', name: 'exec_command', call_id: 'c9', arguments: JSON.stringify({ cmd: 'make test' }) } }),
+    JSON.stringify({ type: 'response_item', payload: { type: 'function_call_output', call_id: 'c9', output: 'Process exited with code 2\nOutput:\nFAIL test/db.test.js' } }),
+    codexItem({ type: 'CommandExecution', id: 'exec-9', command: shell('make test'), status: 'failed', aggregated_output: 'FAIL test/db.test.js\n', exit_code: 2 }),
+  ].join('\n');
+  assert.equal(parseTranscript(both, { root }).failures[0].count, 1);
+});
+
 test('stop captures transcript failures and new scripts as candidates only, idempotently', async () => {
   // Hooks start auto-review by default; this test is about capture alone.
   const root = await project({ policy: { auto_review: { trigger: [] } } });
