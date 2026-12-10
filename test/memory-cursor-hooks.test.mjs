@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fromRepoRoot } from './helpers/paths.mjs';
-import { applyCursorExtras, applyHooks, applyUserHooks, CURSOR_HOOKS_PATH, CURSOR_MCP_PATH } from '../lib/memory/hook-install.mjs';
+import { applyCursorExtras, applyHooks, applyUserHooks, CURSOR_HOOKS_PATH, CURSOR_MCP_PATH, cursorProjectCommand } from '../lib/memory/hook-install.mjs';
 import { runHook } from '../lib/memory/hooks.mjs';
 import { defaultPolicy } from '../lib/memory/policy.mjs';
 import { writeStageOrHandoff } from '../lib/memory/stage-handoff.mjs';
@@ -44,7 +44,7 @@ test('Cursor hooks install/uninstall is byte-stable and preserves existing hooks
   assert.deepEqual(Object.keys(parsed.hooks).sort(), ['beforeShellExecution', 'preCompact', 'sessionStart', 'stop']);
   assert.equal(parsed.hooks.beforeShellExecution.length, 2);
   assert.equal(parsed.hooks.beforeShellExecution[0].command, './scripts/other-guard.sh');
-  assert.match(parsed.hooks.beforeShellExecution[1].command, /hook pre-tool-use --cursor$/);
+  assert.match(parsed.hooks.beforeShellExecution[1].command, /hook pre-tool-use --cursor/);
 
   const second = await applyHooks(root, { action: 'install', targets: ['cursor'] });
   assert.equal(second.changes[0].result, 'unchanged');
@@ -163,4 +163,10 @@ test('Cursor Windows user hooks emit cmd /c fail-open entries and MCP rewrites e
     command: 'npx',
     args: ['-y', '--package=mnema', 'mnema-mcp', '--root', root],
   });
+
+  for (const event of ['session-start', 'pre-tool-use', 'pre-compact', 'stop']) {
+    const cmd = cursorProjectCommand(event, { platform: 'win32' });
+    assert.match(cmd, /^node -e ".*" \|\| echo \{/);
+    assert.ok(cmd.includes(`hook ${event} --cursor`), event);
+  }
 });
