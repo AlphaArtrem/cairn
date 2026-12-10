@@ -13,6 +13,7 @@ import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withAiOff } from './helpers/policy.mjs';
 import { fromRepoRoot } from './helpers/paths.mjs';
 import { initMemoryProject } from '../lib/memory/store.mjs';
 import { defaultPolicy, parsePolicyText } from '../lib/memory/policy.mjs';
@@ -245,7 +246,7 @@ async function project({ policy, inbox = [] } = {}) {
   await git(root, ['commit', '-q', '-m', 'docs']);
   await initMemoryProject(root, { now: new Date(T0) });
   await writeFile(join(root, '.mnema', 'inbox.jsonl'), toJsonl(inbox), 'utf8');
-  if (policy) await writeFile(join(root, '.mnema', 'policy.yaml'), JSON.stringify({ ...defaultPolicy(), ...policy }, null, 2), 'utf8');
+  if (policy) await writeFile(join(root, '.mnema', 'policy.yaml'), JSON.stringify(withAiOff({ ...defaultPolicy(), ...policy }), null, 2), 'utf8');
   return root;
 }
 
@@ -274,7 +275,7 @@ function assertNoSecrets(value, label) {
 // ---------------------------------------------------------------------------
 // Reviewer order
 
-test('the AI reviewer order: configured endpoint, then Claude Code CLI, then Codex CLI, then none', async () => {
+test('the AI reviewer order: configured endpoint, then Claude Code CLI, then Codex CLI, then Antigravity, LM Studio, Ollama, then none', async () => {
   const home = await tempDir('home');
   const bins = await tempDir('bins');
   const claude = await fakeCli(bins, 'claude');
@@ -286,7 +287,7 @@ test('the AI reviewer order: configured endpoint, then Claude Code CLI, then Cod
   // 4: nothing available.
   let resolved = await resolveAiReviewer(autoAi(), { context: machine({ home }) });
   assert.equal(resolved.provider, 'none');
-  assert.deepEqual(resolved.tiers.map((item) => [item.tier, item.status]), [['openai', 'skipped'], ['claude-cli', 'skipped'], ['codex-cli', 'skipped'], ['none', 'used']]);
+  assert.deepEqual(resolved.tiers.map((item) => [item.tier, item.status]), [['openai', 'skipped'], ['claude-cli', 'skipped'], ['codex-cli', 'skipped'], ['agy-cli', 'skipped'], ['lmstudio', 'skipped'], ['ollama', 'skipped'], ['none', 'used']]);
 
   // ANTHROPIC_API_KEY alone never selects the native provider.
   resolved = await resolveAiReviewer(autoAi(), { context: machine({ home, env: { ANTHROPIC_API_KEY: FAKE_KEY } }) });

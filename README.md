@@ -4,7 +4,7 @@
 
 Works out of the box with **Claude Code**, **Codex CLI**, **Cursor**, **Antigravity**, **Git hooks**, and any **MCP** client — with **zero runtime dependencies** (pure Node.js `>=22.5` + built-in SQLite FTS5).
 
-👉 **[Interactive Visual Walkthrough (`docs/walkthrough.html`)](docs/walkthrough.html)** — open locally in your browser to step through the memory lifecycle, active guard playground, and context compaction simulator.
+👉 **[Interactive Visual Walkthrough](https://alphaartrem.github.io/mnema/walkthrough.html)** — open it in your browser to step through the memory lifecycle, active guard playground, and context compaction simulator.
 
 ---
 

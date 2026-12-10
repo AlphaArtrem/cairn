@@ -184,6 +184,10 @@ td.mid::before { content: "~ "; color: var(--warn); font-weight: 700; }
 .sumtxt .lost { background: var(--block-soft); color: var(--block); border-radius: 3px; padding: 0 3px; }
 .sumtxt .kept { background: var(--ok-soft); color: var(--ok); border-radius: 3px; padding: 0 3px; }
 footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 6px; }
+.brandbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brandbar svg { width: 36px; height: 36px; flex: none; }
+.brandbar .links { display: flex; gap: 14px; margin-left: auto; font-size: 14px; }
+.brandbar a { color: inherit; text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -192,6 +196,12 @@ footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line)
 
 <!-- HERO -->
 <header class="hero">
+  <div class="brandbar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="36" height="36" fill="none" role="img" aria-label="Mnema logo"><rect x="8" y="48" width="48" height="10" rx="5" fill="#1d6fd8"/><rect x="13" y="36" width="38" height="10" rx="5" fill="#2f7ce2"/><rect x="19" y="24" width="26" height="10" rx="5" fill="#5a97e8"/><rect x="25" y="12" width="14" height="10" rx="5" fill="#96bcff"/></svg><strong>Mnema</strong>
+    <nav class="links" aria-label="Mnema links">
+      <a href="https://github.com/AlphaArtrem/mnema" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://alphaartrem.github.io/mnema/" target="_blank" rel="noopener">Documentation</a>
+    </nav>
+  </div>
   <span class="eyebrow">Mnema · git-native project memory for AI coding agents</span>
   <h1>Trail markers left for the next session</h1>
   <p class="lede">Every new AI coding session starts with a blank mind. Mnema is a zero-dependency, git-tracked database of verified facts about your codebase that sessions read at startup, check before running commands, keep alive across context compaction, and share across Claude Code, Codex CLI, Cursor, and Antigravity.</p>

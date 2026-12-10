@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withAiOff } from './helpers/policy.mjs';
 import { fromRepoRoot } from './helpers/paths.mjs';
 import { defaultPolicy } from '../lib/memory/policy.mjs';
 import { AUTO_CAPTURE_TAG, HOOK_LOG_FILENAME } from '../lib/memory/hooks.mjs';
@@ -113,7 +114,7 @@ async function project({ events = [exportTrap, regenFailure], policy } = {}) {
   assert.equal((await runCli(['init', '--root', root])).code, 0);
   const dir = join(root, '.mnema');
   await writeFile(join(dir, 'events.jsonl'), toJsonl(events), 'utf8');
-  if (policy) await writeFile(join(dir, 'policy.yaml'), JSON.stringify({ ...defaultPolicy(), ...policy }, null, 2), 'utf8');
+  if (policy) await writeFile(join(dir, 'policy.yaml'), JSON.stringify(withAiOff({ ...defaultPolicy(), ...policy }), null, 2), 'utf8');
   return root;
 }
 
@@ -544,7 +545,8 @@ test('the transcript parser extracts commands, edits, new scripts, and lasting f
 });
 
 test('stop captures transcript failures and new scripts as candidates only, idempotently', async () => {
-  const root = await project();
+  // Hooks start auto-review by default; this test is about capture alone.
+  const root = await project({ policy: { auto_review: { trigger: [] } } });
   const eventsBefore = await readFile(join(root, '.mnema', 'events.jsonl'), 'utf8');
   const transcriptPath = join(root, 'transcript.jsonl');
   await writeFile(transcriptPath, claudeTranscript(root), 'utf8');
@@ -644,7 +646,7 @@ test('a command that fails twice in a session becomes one candidate that carries
 });
 
 test('a repeated Stop, or more failures of the same kind, never add the same candidate again', async () => {
-  const root = await project();
+  const root = await project({ policy: { auto_review: { trigger: [] } } });
   await stopWith(root, 'again', [buildFailure, buildFailure]);
   const first = await readFile(join(root, '.mnema', 'inbox.jsonl'), 'utf8');
   await stopWith(root, 'again', [buildFailure, buildFailure, buildFailure]);
@@ -835,7 +837,8 @@ test('the hook command runs from settings through a shell and honours MNEMA_BIN'
 // git hooks
 
 test('git hooks chain an existing hook, import commits, and uninstall cleanly', async () => {
-  const root = await project();
+  // AI review off: the background post-commit review would otherwise race the inbox check.
+  const root = await project({ policy: {} });
   await git(root, ['init', '-q']);
   const hooksDir = join(root, '.git', 'hooks');
   await mkdir(hooksDir, { recursive: true });

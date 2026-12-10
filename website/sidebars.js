@@ -20,7 +20,7 @@ const sidebars = {
     },
     {
       type: 'category',
-      label: 'Architecture & Benchmarks',
+      label: 'Background reading',
       collapsed: true,
       items: [
         'design/adoption-and-ranking',
