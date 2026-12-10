@@ -25,3 +25,4 @@ First public release.
 - On Windows, MCP entries launch `node.exe` with an absolute script path instead of `cmd /c`, so folders with spaces, `&` or `%` work.
 - `mnema setup` exits 1 when a step is skipped because of a problem (for example an invalid config file).
 - Docs use plain language; internal phase numbers and codenames are gone.
+- The concurrency test uses the offline embedder for its auto-review step and accepts a candidate that auto-review already merged, so it no longer depends on which local model servers the machine runs or on worker timing.
