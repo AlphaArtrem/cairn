@@ -899,21 +899,21 @@ test('provider ai asks the project Claude CLI with the configured model, and the
   assert.match(result.text, /Rerank: ai \(opus\)/);
 });
 
-test('provider ai sends at most 15 candidates by default, and a configured top_n wins', async () => {
-  const many = Array.from({ length: 20 }, (_, index) => accepted(`mem_pool_note_${String(index + 1).padStart(2, '0')}`, {
+test('provider ai sends at most 40 candidates by default, and a configured top_n wins', async () => {
+  const many = Array.from({ length: 45 }, (_, index) => accepted(`mem_pool_note_${String(index + 1).padStart(2, '0')}`, {
     subject: 'worker pool size',
     statement: `The worker pool size is discussed in note ${index + 1}.`,
   }));
   const fallback = await cliProject(many);
   await withCli(fallback.env, () => search(fallback.root, 'worker pool size', { limit: 3 }));
-  assert.equal(reviewData((await fallback.claude.calls())[0]).items.length, 15);
+  assert.equal(reviewData((await fallback.claude.calls())[0]).items.length, 40);
 
   const named = await cliProject(many, { top_n: 8 });
   await withCli(named.env, () => search(named.root, 'worker pool size', { limit: 3 }));
   assert.equal(reviewData((await named.claude.calls())[0]).items.length, 8);
 
   const defaults = normalizeRetrievalConfig({ rerank: { enabled: true, provider: 'ai' } }).rerank;
-  assert.equal(defaults.top_n, 15);
+  assert.equal(defaults.top_n, 40);
   assert.equal(normalizeRetrievalConfig({ rerank: { enabled: true, provider: 'auto-local' } }).rerank.top_n, 20);
 });
 

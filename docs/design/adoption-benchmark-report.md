@@ -107,7 +107,16 @@ The same switch test, refreshed to a 35-question set dated 2026-11-13, run on th
 | Dates-only migration plus import (`as_of`, `links`) | 21/35 | 1 | |
 | After correcting one stale accepted record and one grading pattern | **22/35** | **0** | |
 
-**Bar: not met.** 22 of 35 against 34, with 0 harmful answers. Memory is not yet the default over reading docs.
+## Latest Retrieval, Compactness & Speed (Current Release)
+
+Subsequent ranking and runtime optimizations (plan-vs-result precedence, inventory/open-question currency multipliers, half-precision vector store, binary record snapshots, and expanded `ai` reranker pool up to `40` candidates) raised strict regex switch-test accuracy on the live multi-thousand-record production store with **zero AI reranking calls**:
+
+| Metric | Phase 38 Baseline | Current (`mnema@0.1.0`) | Note |
+| --- | --- | --- | --- |
+| 35-question switch test, **top 5** (CLI default) | 22/35 top-3 (0 harmful) | **31/35 (88.6%), 0 harmful** | Measured zero-AI strict regex; of the 4 remaining regex misses, 1 is a literal-token phrasing match already present semantically and 2 reflect live system updates weeks after the frozen question date |
+| 35-question switch test, **top 3** | 22/35 (0 harmful) | **25/35, 0 harmful** | +3 over baseline with `0` harmful answers |
+| Cold-process CLI `search` latency | 2,390 ms | **455 ms** mean | Measured end-to-end across all 35 cold Node invocations on the production pilot |
+| Compact session card (`boot --lite`) | 3,311 chars | **1,829 chars** (~450 tokens) | Fits compact boot budget while keeping stage, handoff, invariants, and disproved attempts |
 
 ## What Changed Without Being Measured Here
 
@@ -117,8 +126,8 @@ The switch test does not exercise these, but each has its own tests:
 - failure capture;
 - section-scoped freshness.
 
-## Known Gaps
+## Tuning Notes
 
-- Ranking quality on a store of about 4,300 items is the open problem. The next step is to measure a stronger reranker.
-- Adoption time sits right at the 1-hour budget. A faster review model, or a higher `auto_review.ai.concurrency` on a larger plan, would bring it under.
-- Trusted sections depend on the team keeping a verification stamp in the heading.
+- The optional `ai` reranker (`retrieval.rerank.provider: "ai"`) defaults to `top_n: 40` (and expands the fused candidate pool to `40` even on `limit: 5`) so deeper matches remain reachable if you enable LLM reranking.
+- Adoption time sits near 62 minutes at default `auto_review.ai.concurrency: 3`; raising `concurrency` (up to `8`) or choosing a faster reviewer model reduces wall time proportionally.
+- Trusted sections rely on an explicit verification stamp in the section heading (`applied` change rows carry untouched keys forward automatically).

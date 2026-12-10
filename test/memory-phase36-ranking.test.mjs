@@ -130,7 +130,7 @@ test('queryIntent reads present, past and neutral questions', () => {
 
 test('multipliers: trusted, era, dated-row-only and archive stack at full strength and halve for neutral', () => {
   const currency = defaultRetrievalConfig().currency;
-  assert.deepEqual(currency, { trusted: 1.3, era: 0.6, dated_row_only: 0.7, archive: 0.5, inventory: 0.6, plan: 0.5 });
+  assert.deepEqual(currency, { trusted: 1.3, era: 0.6, dated_row_only: 0.7, archive: 0.5, inventory: 0.6, open_question: 0.5, plan: 0.5 });
   const plain = accepted('mem_plain');
   const trusted = accepted('mem_trusted', { trusted: TRUSTED });
   const era = accepted('mem_era', { as_of: '2026-01-05' });
@@ -357,7 +357,7 @@ test('boot with a task orders its matches the same way', async () => {
 
 test('retrieval.currency is validated and normalized', () => {
   assert.deepEqual(validateRetrievalConfig({ currency: { trusted: 2, era: 0.1, dated_row_only: 3, archive: 1 } }, '$.retrieval'), []);
-  assert.deepEqual(normalizeRetrievalConfig({ currency: { trusted: 2 } }).currency, { trusted: 2, era: 0.6, dated_row_only: 0.7, archive: 0.5, inventory: 0.6, plan: 0.5 });
+  assert.deepEqual(normalizeRetrievalConfig({ currency: { trusted: 2 } }).currency, { trusted: 2, era: 0.6, dated_row_only: 0.7, archive: 0.5, inventory: 0.6, open_question: 0.5, plan: 0.5 });
   const codes = (raw) => validateRetrievalConfig(raw, '$.retrieval').map((item) => `${item.code} ${item.path}`);
   assert.deepEqual(codes({ currency: { trusted: 3.1 } }), ['policy.type $.retrieval.currency.trusted']);
   assert.deepEqual(codes({ currency: { era: 0.05 } }), ['policy.type $.retrieval.currency.era']);

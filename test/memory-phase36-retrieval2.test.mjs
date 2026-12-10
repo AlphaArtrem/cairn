@@ -356,17 +356,18 @@ test('an imported commit is demoted for a question but not for one that asks abo
 
 test('inventoryExemptions reads files, paths, run requests and commit questions from the raw query', () => {
   const cases = [
-    ['Which RPC do the analysis scripts use?', { script: false, code: false, commit: false }],
-    ['run scripts/analysis/rpc.mjs', { script: true, code: true, commit: true }],
-    ['how do I run rpc-replay.mjs', { script: true, code: true, commit: true }],
-    ['How do I run backfill-wallets', { script: true, code: true, commit: false }],
-    ['run the analysis', { script: false, code: false, commit: false }],
-    ['what does tools/check.sh do', { script: true, code: true, commit: true }],
-    ['where is config.json read', { script: true, code: true, commit: true }],
-    ['which commit added the rpc client', { script: false, code: false, commit: true }],
-    ['recent commits', { script: false, code: false, commit: true }],
-    ['what committed changes exist', { script: false, code: false, commit: false }],
-    ['Is the file.mjs. check done?', { script: true, code: true, commit: true }],
+    ['Which RPC do the analysis scripts use?', { script: false, code: false, files: false, commit: false }],
+    ['run scripts/analysis/rpc.mjs', { script: true, code: true, files: true, commit: true }],
+    ['how do I run rpc-replay.mjs', { script: true, code: true, files: true, commit: true }],
+    ['How do I run backfill-wallets', { script: true, code: true, files: false, commit: false }],
+    ['run the analysis', { script: false, code: false, files: false, commit: false }],
+    ['what does tools/check.sh do', { script: true, code: true, files: true, commit: true }],
+    ['where is config.json read', { script: true, code: true, files: true, commit: true }],
+    ['which commit added the rpc client', { script: false, code: false, files: false, commit: true }],
+    ['recent commits', { script: false, code: false, files: false, commit: true }],
+    ['what committed changes exist', { script: false, code: false, files: false, commit: false }],
+    ['Which output files belong to check C4?', { script: false, code: false, files: true, commit: false }],
+    ['Is the file.mjs. check done?', { script: true, code: true, files: true, commit: true }],
   ];
   for (const [query, expected] of cases) assert.deepEqual(inventoryExemptions(query), expected, `"${query}"`);
 });

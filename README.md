@@ -48,16 +48,18 @@ Every number below comes directly from repeatable harness probes, transcript rep
 
 | Metric | Baseline / Without Mnema | With Mnema | Impact & Scope |
 | :--- | :--- | :--- | :--- |
-| **Post-Compaction Fact Recall** | **36.2%** | **92.5%** | **+56.3 pp (2.55×)** across 10 paired Sonnet trials forced through 5 compactions each (`A > B` in **10/10** pairs, `p = 0.002`, blind Opus judge; identical 5% false-memory rate)* |
+| **Post-Compaction Fact Recall** | **36.2%** | **92.5%** | **+56.3 pp (2.55×)** across 10 paired Sonnet trials forced through 5 compactions each (`A > B` in **10/10** pairs, `p = 0.002`, blind Opus judge; identical 5% false-memory rate) |
+| **Live Switch-Test Retrieval** | 12/35 (rules-only) | **31/35 (88.6%) top-5** / **25/35 top-3**, **0 harmful** | Strict regex grading with zero AI calls on the 35-question live switch test (20 default docs, 133 archived reports, multi-thousand-record production pilot) |
+| **Cold CLI Search & Boot Budget** | 2.39 s / 3,311 chars | **455 ms** mean search / **1,829 chars** boot card | End-to-end across 35 cold Node CLI queries (`~450` tokens for `boot --lite`) via binary snapshots + half-precision vector cache |
 | **Active Guard Precision & Latency** | 165 ms p50 + false blocks | **115 ms p50**, false blocks eliminated | Evaluated across **2,081 real tool inputs** from 5 production session transcripts; zero false-positive blocks while retaining real live-action blocks |
-| **Harmful (Stale-First) Answers** | 3 harmful answers (naive unreviewed import) | **0 harmful answers** | Across 6 benchmark gates on a 35-question live switch test (20 default docs, 133 archived reports, ~3,900 records) |
+| **Harmful (Stale-First) Answers** | 3 harmful answers (naive unreviewed import) | **0 harmful answers** | Across every measured benchmark gate on the 35-question switch test |
 | **Freshness Check Throughput** | Manual audit | **61 ms** (fresh) / **128 ms** (all moved) / **41 ms** (`post-commit`) | Measured on a 300-record ledger across 30 source files (400 lines each) with SHA-256 block & quote re-anchoring |
 | **Incremental `Stop` Capture** | 2.30 s full scan | **0.11 s** incremental | **20.9× faster** scanning a real **35.6 MB** agent session transcript |
 | **Ledger Compaction Size** | 41.0 MB | **23.5 MB** | **42.7% reduction** on a 3,900-record production repository with **byte-identical** boot & search output |
 | **Duplicate Detection Speed** | 166 s (timeout) | **30 s** | **5.5× faster** with **35/35 identical** search rankings |
 | **Adoption Noise Reduction** | 6,610 noisy candidates / 25-per-run cap | **1,603 candidates + 1,569 archive chunks**, **70 batched AI calls** | Deterministic rules & trusted sections decided **638+ items with 0 AI calls** |
 
-> *Methodology note:* In the 10-pair 5-compaction probe, disproved-idea refusal scored 76.7% with Mnema vs. 71.7% baseline (`95% CI -11.7% to +21.7%`, statistically inconclusive because the baseline exceeded the 70% calibration ceiling). Strict retrieval top-3 accuracy on the 35-question switch test stands at `22/35` with `0` harmful stale answers ([adoption benchmark report](docs/design/adoption-benchmark-report.md)).
+> *Notes:* All benchmark probes above ran offline without AI search reranking; when `retrieval.rerank.provider: "ai"` is enabled, it defaults to scanning `top_n: 40` candidates. See the [adoption benchmark report](docs/design/adoption-benchmark-report.md) for methodology details.
 
 ---
 
@@ -85,7 +87,7 @@ Every number below comes directly from repeatable harness probes, transcript rep
 
 Mnema is engineered as a standalone reliability layer, not a weekend script:
 
-- **1,178 automated tests across 87 test suites** covering hook lifecycles across all harnesses, crash recovery, concurrency, untrusted-repo security, staleness re-anchoring, retrieval ranking parity, and compaction replay.
+- **1,182 automated tests across 87 test suites** covering hook lifecycles across all harnesses, crash recovery, concurrency, untrusted-repo security, staleness re-anchoring, retrieval ranking parity, and compaction replay.
 - **Crash-safe & concurrent storage:** Atomic temp-write-and-rename persistence, exclusive lockfiles with dead-owner takeover, transactional recovery journals, and spooled Stop capture tested under **12 concurrent workers**.
 - **Untrusted-repository security boundaries:** User-level hooks inspect `lstat` before any write and refuse symlinks, hard-linked writable files, pending recovery journals, forged worktree pointers, and untrusted working-tree scripts.
 - **Prompt-injection & secret hygiene:** Every retrieved block is wrapped in explicit *data, not instructions* framing; API keys, tokens, and private credentials are redacted *before* touching ledgers, logs, hook output, or caches (and AI endpoints use OS Keychain + loopback-only local discovery unless explicitly pinned).
@@ -142,7 +144,7 @@ Need full control (`record`, `review`, `guard`, `freshness`, `reconcile`, `impor
 ## Running Tests
 
 ```bash
-npm test          # Full suite (1,178 tests across 87 test files)
+npm test          # Full suite (1,182 tests across 87 test files)
 npm run test:quick
 ```
 

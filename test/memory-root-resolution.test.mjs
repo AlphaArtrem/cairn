@@ -321,3 +321,28 @@ test('attempt and stage from a worktree cite the worktree HEAD, not main', async
     assert.doesNotMatch(ref, new RegExp(`@ ${mainSha}`));
   }
 });
+
+test('MNEMA_STORE_DIR resolves custom store directory without --root', async (t) => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'mnema-store-dir-')));
+  git(root, 'init', '-q');
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'init');
+  const sub = join(root, 'nested', 'pkg');
+  await mkdir(sub, { recursive: true });
+  await mkdir(join(root, '.custom', 'store'), { recursive: true });
+
+  const prev = process.env.MNEMA_STORE_DIR;
+  process.env.MNEMA_STORE_DIR = '.custom/store';
+  t.after(() => {
+    if (prev === undefined) delete process.env.MNEMA_STORE_DIR;
+    else process.env.MNEMA_STORE_DIR = prev;
+  });
+
+  const child = spawn(process.execPath, [cliPath, 'init', '--root', root], { env: { ...process.env, MNEMA_SCHEDULE: 'off', MNEMA_DISCOVERY: 'off' }, cwd: root });
+  const initCode = await new Promise((done) => child.on('close', done));
+  assert.equal(initCode, 0);
+
+  assert.equal(await isStore(root), true);
+  const resolved = await resolveCliRoot({ cwd: sub, explicitRoot: null, command: 'search' });
+  assert.equal(resolved.root, root);
+  assert.equal(resolved.reason, 'found');
+});

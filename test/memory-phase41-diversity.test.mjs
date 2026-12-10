@@ -129,3 +129,31 @@ test('end to end: a prose results chunk beats archived code dumps for "Where doe
   const code = found.records.filter((record) => /\.txt$/.test(record.doc ?? ''));
   assert.ok(code.every((record) => record.rank_reasons.join(' ').includes('archived code')));
 });
+
+test('open_question records step back on normal queries unless open work is asked for', () => {
+  const qRec = { id: 'q1', type: 'open_question', status: 'accepted', subject: 'cache TTL', statement: 'Should cache TTL be 60s?' };
+  const plain = applyCurrency([{ record: qRec, fused: 1, contributions: [] }], 'present', currency, { query: 'What is the cache TTL?' })[0];
+  assert.equal(plain.currency.applied.some((item) => item.name === 'open_question'), true);
+  assert.equal(plain.currency.multiplier, 0.5);
+
+  const asked = applyCurrency([{ record: qRec, fused: 1, contributions: [] }], 'present', currency, { query: 'What open questions exist for cache TTL?' })[0];
+  assert.equal(asked.currency.applied.some((item) => item.name === 'open_question'), false);
+  assert.equal(asked.currency.multiplier, 1);
+});
+
+test('archived file-list sections and shell command snippets count as inventory unless explicitly asked', () => {
+  const filesChunk = { id: 'a1', kind: 'archive', doc: 'reports/c4.md', section: 'c4 results > files', subject: 'c4 results > files', statement: '- `outputs/c4.json`' };
+  const shellChunk = { id: 'a2', kind: 'archive', doc: 'reports/c4.md', section: 'c4 results > evaluate', subject: 'c4 results > evaluate', statement: 'cd $C4 && node scripts/eval.mjs' };
+
+  assert.equal(inventoryKind(filesChunk), 'files');
+  assert.equal(inventoryKind(shellChunk), 'code');
+
+  const neutralFiles = applyCurrency([{ record: filesChunk, fused: 1, contributions: [] }], 'neutral', currency, { query: 'Where does check C4 stand?' })[0];
+  assert.equal(neutralFiles.currency.applied.some((item) => item.name === 'inventory'), true);
+
+  const explicitFiles = applyCurrency([{ record: filesChunk, fused: 1, contributions: [] }], 'neutral', currency, { query: 'Which output files belong to check C4?' })[0];
+  assert.equal(explicitFiles.currency.applied.some((item) => item.name === 'inventory'), false);
+
+  const neutralShell = applyCurrency([{ record: shellChunk, fused: 1, contributions: [] }], 'neutral', currency, { query: 'Where does check C4 stand?' })[0];
+  assert.equal(neutralShell.currency.applied.some((item) => item.name === 'inventory'), true);
+});
