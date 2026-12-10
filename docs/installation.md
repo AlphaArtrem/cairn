@@ -16,7 +16,7 @@ From your repository:
 npx mnema setup
 ```
 
-The wizard finds the AI apps on your machine, asks which to connect, and offers to turn on hooks, the MCP server, Git hooks and nightly upkeep. It also asks which AI to use for review and search (the default is automatic) and shows a summary before changing anything. If the repository has no `.mnema/` folder yet, it offers to create one. `npx mnema init` does the same scaffold and then runs the wizard.
+The wizard finds the AI apps on your machine, asks which to connect, and offers to turn on hooks, the MCP server, Git hooks and nightly upkeep. It also asks which AI to use for review and search (the default is automatic) and shows a summary before changing anything. If the repository has no `.mnema/` folder yet, it offers to create one. `npx mnema init` creates the project memory and, when you are at a terminal (outside CI), carries on into the wizard; with `--yes` it applies the detected defaults instead, and otherwise it only prints a hint to run `mnema setup`.
 
 Re-run `npx mnema setup` whenever you want to change something. It shows what is connected now, only edits Mnema's own entries, and keeps your other settings.
 

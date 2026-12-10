@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fromRepoRoot } from './helpers/paths.mjs';
+import { withAiOff } from './helpers/policy.mjs';
 import {
   ANTIGRAVITY_HOOK_BUNDLE,
   ANTIGRAVITY_HOOKS_PATH,
@@ -714,6 +715,8 @@ test('parseTranscript parses Antigravity PLANNER_RESPONSE + positional GENERIC s
 test('Stop incrementally captures Antigravity scripts & recurring failures and emits continue only on NO_TOOL_CALL && !continuationActive', async (t) => {
   const root = await fixture(t);
   await initMemoryProject(root);
+  // This test is about capture; hooks would otherwise start a background auto-review (on by default).
+  await writeFile(join(root, '.mnema', 'policy.yaml'), JSON.stringify(withAiOff(defaultPolicy())), 'utf8');
   const tx = join(root, 'transcript.jsonl');
 
   // Turn 1: one failed build + new script

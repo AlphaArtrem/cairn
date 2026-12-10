@@ -21,4 +21,7 @@ First public release.
 - Embeddings in `auto` mode: configured endpoint, LM Studio, Ollama, then the built-in offline method. Voyage is used only when picked.
 - `mnema setup` is an interactive installer: it detects your apps, CLIs, local model servers and current settings, asks a few questions, and can be re-run to change or remove anything. `--yes`, `--apps`, `--status`, `--dry-run` and `--json` cover scripted use. `mnema init` continues into it on a terminal.
 - `mnema hooks uninstall --targets cursor` also removes the Cursor MCP entry and rule, and uninstalling one app no longer removes the command shim that other apps still use.
+- `mnema init` only continues into setup on an interactive terminal; in scripts it prints a hint (use `mnema init --yes` to apply setup defaults). `init --json` output stays pure JSON.
+- On Windows, MCP entries launch `node.exe` with an absolute script path instead of `cmd /c`, so folders with spaces, `&` or `%` work.
+- `mnema setup` exits 1 when a step is skipped because of a problem (for example an invalid config file).
 - Docs use plain language; internal phase numbers and codenames are gone.

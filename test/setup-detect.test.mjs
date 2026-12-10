@@ -45,7 +45,7 @@ test('nothing installed: every app is undetected and nothing throws', async (t) 
   assert.equal(result.existing.store, false);
 });
 
-test('CLIs on an injected PATH and fake .app bundles are detected', async (t) => {
+test('CLIs on an injected PATH and fake .app bundles are detected', { skip: process.platform === 'win32' && 'needs POSIX exec bits and a ":" PATH' }, async (t) => {
   const s = await sandbox(t);
   const claude = await fakeBinary(s.bin, 'claude');
   await fakeBinary(s.bin, 'gemini');

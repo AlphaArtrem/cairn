@@ -12,7 +12,7 @@ Setup writes this server entry (`command` plus `args`):
 
 - from an `npx` run: `npx -y --package=mnema mnema-mcp --root <project>`
 - with a global install: `mnema-mcp --root <project>`
-- on Windows, `npx` and `mnema-mcp` are wrapped as `cmd /c ...` so the app can start them.
+- on Windows, the entry runs `node.exe` (found on your PATH) with the script directly, and for an `npx` install runs npm's `npx-cli.js` with that node. No shell is involved, so project folders with spaces, `&` or `%` work.
 - project files and desktop apps always carry `--root <project>`. User-level files for command-line tools (`~/.codex/config.toml`, `~/.gemini/settings.json`) leave `--root` out, because they serve every project and the server uses the folder the tool is started in.
 - desktop apps (Claude Desktop, Antigravity) start servers with a minimal PATH, so their entry uses the full path to `node` (found on your PATH) and to the Mnema script. For an `npx` install it uses the full path to `npx` and sets a safe `PATH`.
 

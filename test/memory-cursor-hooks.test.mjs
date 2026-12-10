@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fromRepoRoot } from './helpers/paths.mjs';
+import { withAiOff } from './helpers/policy.mjs';
 import { applyCursorExtras, applyHooks, applyUserHooks, CURSOR_HOOKS_PATH, CURSOR_MCP_PATH, cursorProjectCommand } from '../lib/memory/hook-install.mjs';
 import { runHook } from '../lib/memory/hooks.mjs';
 import { defaultPolicy } from '../lib/memory/policy.mjs';
@@ -75,12 +76,13 @@ test('Cursor runtime formats sessionStart, beforeShellExecution (allow/warn/ask/
   const root = await fixture(t);
   await initMemoryProject(root);
   await writeStageOrHandoff(root, 'state', 'cursor stage active');
-  await writeFile(memoryPaths(root).policy, JSON.stringify({
+  // Hooks would otherwise start a background auto-review (on by default).
+  await writeFile(memoryPaths(root).policy, JSON.stringify(withAiOff({
     ...defaultPolicy(),
     mode: 'block-capable',
     blocked_commands: ['rm -rf *'],
     human_only_commands: ['git push --force'],
-  }), 'utf8');
+  })), 'utf8');
 
   const start = await runHook('session-start', JSON.stringify({
     hook_event_name: 'sessionStart',
@@ -159,10 +161,17 @@ test('Cursor Windows user hooks emit cmd /c fail-open entries and MCP rewrites e
   const root = await fixture(t);
   await applyCursorExtras(root, { action: 'install', mcpBin: '/tmp/_npx/12345/node_modules/mnema/bin/mnema-mcp.mjs' });
   const mcp = JSON.parse(await readFile(join(root, CURSOR_MCP_PATH), 'utf8'));
-  assert.deepEqual(mcp.mcpServers.mnema, {
-    command: 'npx',
-    args: ['-y', '--package=mnema', 'mnema-mcp', '--root', root],
-  });
+  if (process.platform === 'win32') {
+    // Windows runs npm's npx-cli.js with node directly, never through a shell.
+    assert.equal(mcp.mcpServers.mnema.command, process.execPath);
+    assert.match(mcp.mcpServers.mnema.args[0], /node_modules[\\/]npm[\\/]bin[\\/]npx-cli\.js$/);
+    assert.deepEqual(mcp.mcpServers.mnema.args.slice(1), ['-y', '--package=mnema', 'mnema-mcp', '--root', root]);
+  } else {
+    assert.deepEqual(mcp.mcpServers.mnema, {
+      command: 'npx',
+      args: ['-y', '--package=mnema', 'mnema-mcp', '--root', root],
+    });
+  }
 
   for (const event of ['session-start', 'pre-tool-use', 'pre-compact', 'stop']) {
     const cmd = cursorProjectCommand(event, { platform: 'win32' });

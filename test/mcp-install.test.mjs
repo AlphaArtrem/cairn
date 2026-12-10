@@ -1,12 +1,14 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, posix, win32 } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MCP_CLIENTS, applyCopilotInstructions, applyMcp, genericMcpSnippet, mcpConfigPath } from '../lib/memory/mcp-install.mjs';
 import { mcpLaunchCommand, applyCursorExtras } from '../lib/memory/hook-install.mjs';
 
-const DEV_BIN = '/opt/dev/mnema/bin/mnema-mcp.mjs';
+// Resolved for the host so expectations hold on POSIX and on Windows.
+const DEV_BIN = resolve('/opt/dev/mnema/bin/mnema-mcp.mjs');
+const P = resolve('/p');
 
 async function sandbox(t) {
   const base = await mkdtemp(join(tmpdir(), 'mnema-mcp-'));
@@ -22,13 +24,14 @@ const exists = (path) => stat(path).then(() => true, () => false);
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
 
 test('mcpLaunchCommand covers npx cache, global install, and dev checkout', () => {
-  assert.deepEqual(mcpLaunchCommand({ mcpBin: '/h/.npm/_npx/abc/node_modules/mnema/bin/mnema-mcp.mjs', root: '/p', scope: 'project' }),
+  const posixCtx = { platform: 'linux', scope: 'project' };
+  assert.deepEqual(mcpLaunchCommand({ ...posixCtx, mcpBin: '/h/.npm/_npx/abc/node_modules/mnema/bin/mnema-mcp.mjs', root: '/p' }),
     { command: 'npx', args: ['-y', '--package=mnema', 'mnema-mcp', '--root', '/p'] });
-  assert.deepEqual(mcpLaunchCommand({ mcpBin: '/usr/local/lib/node_modules/mnema/bin/mnema-mcp.mjs', root: '/p', scope: 'project' }),
+  assert.deepEqual(mcpLaunchCommand({ ...posixCtx, mcpBin: '/usr/local/lib/node_modules/mnema/bin/mnema-mcp.mjs', root: '/p' }),
     { command: 'mnema-mcp', args: ['--root', '/p'] });
-  assert.deepEqual(mcpLaunchCommand({ mcpBin: DEV_BIN, root: '/p', scope: 'project' }),
+  assert.deepEqual(mcpLaunchCommand({ ...posixCtx, mcpBin: DEV_BIN, root: '/p' }),
     { command: process.execPath, args: [DEV_BIN, '--root', '/p'] });
-  assert.deepEqual(mcpLaunchCommand({ mcpBin: DEV_BIN, root: '/p', scope: 'user' }),
+  assert.deepEqual(mcpLaunchCommand({ ...posixCtx, mcpBin: DEV_BIN, root: '/p', scope: 'user' }),
     { command: process.execPath, args: [DEV_BIN] });
 });
 
@@ -57,10 +60,12 @@ test('mcpConfigPath resolves each client on darwin, win32, and linux', () => {
   assert.equal(mcpConfigPath('codex', { ...linux, env: { CODEX_HOME: '/x/codex' } }).path, posix.join('/x/codex', 'config.toml'));
   assert.deepEqual(mcpConfigPath('codex', linux), { path: posix.join('/home/a', '.codex', 'config.toml'), format: 'toml', key: 'mcp_servers' });
   const project = { ...linux, scope: 'project' };
-  assert.equal(mcpConfigPath('claude-code', project).path, join(root, '.mcp.json'));
-  assert.equal(mcpConfigPath('codex', project).path, join(root, '.codex', 'config.toml'));
-  assert.equal(mcpConfigPath('gemini-cli', project).path, join(root, '.gemini', 'settings.json'));
-  assert.equal(mcpConfigPath('vscode', project).path, join(root, '.vscode', 'mcp.json'));
+  assert.equal(mcpConfigPath('claude-code', project).path, posix.join(root, '.mcp.json'));
+  assert.equal(mcpConfigPath('codex', project).path, posix.join(root, '.codex', 'config.toml'));
+  assert.equal(mcpConfigPath('gemini-cli', project).path, posix.join(root, '.gemini', 'settings.json'));
+  assert.equal(mcpConfigPath('vscode', project).path, posix.join(root, '.vscode', 'mcp.json'));
+  const winProject = { ...win, scope: 'project', root: 'C:\\work\\proj' };
+  assert.equal(mcpConfigPath('claude-code', winProject).path, 'C:\\work\\proj\\.mcp.json');
   assert.equal(mcpConfigPath('vscode', project).key, 'servers');
   assert.equal(mcpConfigPath('claude-code', linux).path, null);
   assert.equal(mcpConfigPath('vscode', linux).path, null);
@@ -178,7 +183,7 @@ test('codex TOML: managed block inserts, replaces, and removes; other content is
   assert.equal(r.changes[0].result, 'updated');
   text = await readFile(file, 'utf8');
   assert.equal(text.match(/\[mcp_servers\.mnema\]/g).length, 1);
-  assert.match(text, /other\/bin\/mnema-mcp\.mjs/);
+  assert.match(text, /other[\\/]+bin[\\/]+mnema-mcp\.mjs/);
   r = await applyMcp(s.root, { ...opts, action: 'uninstall' });
   assert.equal(r.changes[0].result, 'removed');
   assert.equal(await readFile(file, 'utf8'), original);
@@ -210,7 +215,7 @@ test('codex user scope honors CODEX_HOME', async (t) => {
 
 test('genericMcpSnippet is JSON any stdio client can use', () => {
   const parsed = JSON.parse(genericMcpSnippet({ root: '/p', mcpBin: DEV_BIN }));
-  assert.deepEqual(parsed.mcpServers.mnema, { command: process.execPath, args: [DEV_BIN, '--root', '/p'] });
+  assert.deepEqual(parsed.mcpServers.mnema, { command: process.execPath, args: [DEV_BIN, '--root', P] });
 });
 
 test('copilot instructions: managed block create, idempotent, preserve, remove', async (t) => {
@@ -251,7 +256,7 @@ test('user-level CLI files (Codex, Gemini CLI) omit --root; desktop app files ke
   assert.deepEqual((await readJson(project.changes[0].path)).mcpServers.mnema.args.slice(-2), ['--root', s.root]);
 });
 
-test('desktop apps launch with an absolute node found on PATH (symlink kept) and an absolute script', async (t) => {
+test('desktop apps launch with an absolute node found on PATH (symlink kept) and an absolute script', { skip: process.platform === 'win32' && 'needs a POSIX symlink and exec bit' }, async (t) => {
   const s = await sandbox(t);
   const bin = join(s.base, 'bin');
   await mkdir(bin);
@@ -265,7 +270,7 @@ test('desktop apps launch with an absolute node found on PATH (symlink kept) and
   }
 });
 
-test('desktop apps fall back to this node, and npx installs get an absolute npx with a safe PATH', async (t) => {
+test('desktop apps fall back to this node, and npx installs get an absolute npx with a safe PATH', { skip: process.platform === 'win32' && 'needs a POSIX symlink and exec bit' }, async (t) => {
   const s = await sandbox(t);
   const none = await applyMcp(s.root, { ...s, env: { HOME: s.home, PATH: '' }, clients: ['claude-desktop'], scope: 'project', action: 'install' });
   assert.equal((await readJson(none.changes[0].path)).mcpServers.mnema.command, process.execPath);
@@ -281,24 +286,30 @@ test('desktop apps fall back to this node, and npx installs get an absolute npx 
   assert.ok(entry.env.PATH.startsWith(`${bin}:`), entry.env.PATH);
 });
 
-test('on Windows, npx and mnema-mcp launches go through cmd /c', () => {
-  assert.deepEqual(mcpLaunchCommand({ mcpBin: '/h/.npm/_npx/abc/node_modules/mnema/bin/mnema-mcp.mjs', root: '/p', platform: 'win32' }),
-    { command: 'cmd', args: ['/c', 'npx', '-y', '--package=mnema', 'mnema-mcp', '--root', '/p'].map((a) => (a === '/p' ? posix.resolve('/p') : a)) });
-  assert.deepEqual(mcpLaunchCommand({ mcpBin: '/usr/local/lib/node_modules/mnema/bin/mnema-mcp.mjs', scope: 'user', platform: 'win32' }),
-    { command: 'cmd', args: ['/c', 'mnema-mcp'] });
-  assert.equal(mcpLaunchCommand({ mcpBin: DEV_BIN, root: '/p', platform: 'win32' }).command, process.execPath);
+test('on Windows, launches use an absolute node.exe and script, never a shell, even for odd roots', () => {
+  const node = 'C:\\Program Files\\nodejs\\node.exe';
+  for (const root of ['C:\\My Projects\\a & b', 'C:\\100%\\x', 'C:\\plain']) {
+    assert.deepEqual(mcpLaunchCommand({ mcpBin: 'C:\\dev\\mnema\\bin\\mnema-mcp.mjs', root, platform: 'win32', nodePath: node }),
+      { command: node, args: ['C:\\dev\\mnema\\bin\\mnema-mcp.mjs', '--root', root] });
+    assert.deepEqual(mcpLaunchCommand({ mcpBin: 'C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\mnema\\bin\\mnema-mcp.mjs', root, platform: 'win32', nodePath: node }),
+      { command: node, args: ['C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\mnema\\bin\\mnema-mcp.mjs', '--root', root] });
+    assert.deepEqual(mcpLaunchCommand({ mcpBin: 'C:\\Users\\me\\AppData\\Local\\npm-cache\\_npx\\abc\\node_modules\\mnema\\bin\\mnema-mcp.mjs', root, platform: 'win32', nodePath: node }),
+      { command: node, args: ['C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npx-cli.js', '-y', '--package=mnema', 'mnema-mcp', '--root', root] });
+  }
+  assert.deepEqual(mcpLaunchCommand({ mcpBin: '/usr/local/lib/node_modules/mnema/bin/mnema-mcp.mjs', scope: 'user', platform: 'win32', nodePath: node }).args.length, 1);
 });
 
 test('a desktop entry that points at another project is kept unless repointing is asked for', async (t) => {
   const s = await sandbox(t);
-  await applyMcp('/somewhere/else', { ...s, clients: ['claude-desktop'], scope: 'user', action: 'install' });
+  const other = resolve('/somewhere/else');
+  await applyMcp(other, { ...s, clients: ['claude-desktop'], scope: 'user', action: 'install' });
   const status = await applyMcp(s.root, { ...s, clients: ['claude-desktop'], scope: 'user', action: 'status' });
-  assert.equal(status.changes[0].points_at, '/somewhere/else');
+  assert.equal(status.changes[0].points_at, other);
 
   const kept = await applyMcp(s.root, { ...s, clients: ['claude-desktop'], scope: 'user', action: 'install' });
   assert.equal(kept.changes[0].result, 'skipped');
-  assert.match(kept.changes[0].reason, /points at \/somewhere\/else; run setup there or pick it to repoint/);
-  assert.equal((await readJson(kept.changes[0].path)).mcpServers.mnema.args.at(-1), '/somewhere/else');
+  assert.equal(kept.changes[0].reason, `points at ${other}; run setup there or pick it to repoint`);
+  assert.equal((await readJson(kept.changes[0].path)).mcpServers.mnema.args.at(-1), other);
 
   const moved = await applyMcp(s.root, { ...s, clients: ['claude-desktop'], scope: 'user', action: 'install', repoint: true });
   assert.equal(moved.changes[0].result, 'updated');
@@ -347,4 +358,15 @@ test('the user-level Codex file (shared with the ChatGPT desktop app) uses an ab
   const text = await readFile(r.changes[0].path, 'utf8');
   assert.match(text, new RegExp(`command = ${JSON.stringify(join(bin, 'node')).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}`));
   assert.doesNotMatch(text, /--root/);
+});
+
+test('a stored --root that differs only by a trailing separator is the same project', async (t) => {
+  const s = await sandbox(t);
+  const first = await applyMcp(s.root, { ...s, clients: ['claude-desktop'], scope: 'user', action: 'install' });
+  const file = first.changes[0].path;
+  const config = await readJson(file);
+  config.mcpServers.mnema.args[config.mcpServers.mnema.args.length - 1] = `${s.root}/`;
+  await writeFile(file, JSON.stringify(config));
+  const again = await applyMcp(s.root, { ...s, clients: ['claude-desktop'], scope: 'user', action: 'install' });
+  assert.notEqual(again.changes[0].result, 'skipped');
 });

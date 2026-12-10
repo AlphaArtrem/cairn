@@ -870,12 +870,31 @@ async function readValidatedCorpusRecords(root) {
   return unwrap(await loadValidatedCorpus(root)).records;
 }
 
+// True only when a person can answer prompts: both stdin and stdout are
+// terminals (MNEMA_ASSUME_TTY=1 stands in for tests).
+function atFullTerminal(env = process.env) {
+  return env.MNEMA_ASSUME_TTY === '1' || (process.stdin.isTTY === true && process.stdout.isTTY === true);
+}
+
 async function commandInit(options) {
   const paths = await initMemoryProject(options.root);
-  process.stdout.write(`Initialized project memory at ${relative(process.cwd(), paths.dir)}.\n`);
-  // At a terminal (or with --yes) init carries on into app setup.
-  const tty = atInteractiveTerminal();
-  if (tty || options.yes) await commandSetupWizard({ ...options, setup: {} }, { tty });
+  const shown = relative(process.cwd(), paths.dir);
+  // Setup defaults are applied during init only when asked for with --yes;
+  // prompts only when a person is at a terminal outside CI.
+  const prompts = !options.yes && !options.json && !process.env.CI && atFullTerminal();
+  if (options.json) {
+    const setup = options.yes ? await runSetupCommand({ ...options, setup: {} }, { prompts: false }) : null;
+    process.stdout.write(`${JSON.stringify({ ok: setup ? setup.ok : true, path: shown, ...(setup ? { setup } : {}) }, null, 2)}\n`);
+    if (setup && !setup.ok) process.exitCode = 1;
+    return;
+  }
+  process.stdout.write(`Initialized project memory at ${shown}.\n`);
+  if (options.yes || prompts) {
+    const result = await runSetupCommand({ ...options, setup: {} }, { prompts });
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
+  process.stdout.write('Run `mnema setup` to connect your apps.\n');
 }
 
 // An appended record routed to the inbox is a proposal, whatever it claims to
@@ -1871,23 +1890,36 @@ async function commandHooks(options) {
 
 const SETUP_ALL_TARGETS = ['claude', 'codex', 'cursor', 'antigravity', 'git'];
 
+// Runs the guided setup and returns its result. Prompts and the report go to
+// stderr when stdout is not a terminal, so piped stdout stays clean.
+async function runSetupCommand(options, { prompts }) {
+  const shared = { yes: options.yes, dryRun: options.dryRun, json: options.json, user: options.user };
+  const flags = normalizeSetupFlags(options.setup ?? {}, shared);
+  return runSetup({
+    root: options.root,
+    flags,
+    prompts,
+    output: prompts && !process.stdout.isTTY ? process.stderr : process.stdout,
+    env: process.env,
+  });
+}
+
 // The guided setup: wizard at a terminal, `--yes` or flags otherwise.
 async function commandSetupWizard(options, { tty }) {
   const shared = { yes: options.yes, dryRun: options.dryRun, json: options.json, user: options.user };
-  const flags = normalizeSetupFlags(options.setup ?? {}, shared);
-  const result = await runSetup({
-    root: options.root,
-    flags,
-    prompts: wantsPrompts(options.setup, shared, { tty }),
-    env: process.env,
-  });
+  if (options.setup?.interactive && options.json) {
+    process.stderr.write('mnema setup: --interactive and --json cannot be combined, because prompts need the screen. Use --yes or --apps with --json.\n');
+    process.exitCode = 2;
+    return;
+  }
+  const result = await runSetupCommand(options, { prompts: wantsPrompts(options.setup, shared, { tty }) });
   if (options.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   if (!result.ok) process.exitCode = 1;
 }
 
 async function commandSetup(options) {
   const hasTargets = options.positional.length > 0;
-  const tty = atInteractiveTerminal();
+  const tty = atFullTerminal();
   if (!hasTargets) {
     const shared = { yes: options.yes, dryRun: options.dryRun, json: options.json, user: options.user };
     if (wantsWizard(options.setup, shared, { tty })) return commandSetupWizard(options, { tty });

@@ -1,5 +1,5 @@
 import { execFile as execFileCallback } from 'node:child_process';
-import { access, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -137,4 +137,45 @@ test('mnema init --yes creates memory and then runs the guided setup', async (t)
   assert.match(stdout, /Initialized project memory/);
   assert.match(stdout, /Setup plan:/);
   await access(join(root, '.mnema', 'events.jsonl'));
+});
+
+test('mnema init --json prints pure JSON and never starts the wizard', async (t) => {
+  const root = await fixture(t);
+  const home = await fixture(t);
+  await execFile('git', ['init', '-q'], { cwd: root });
+  const { stdout } = await runCli(['init', '--json'], root, { ...setupEnv(home), MNEMA_ASSUME_TTY: '1' });
+  assert.equal(JSON.parse(stdout).ok, true);
+});
+
+test('mnema init at a terminal in CI, or without --yes off a terminal, only prints a hint', async (t) => {
+  const home = await fixture(t);
+  for (const env of [{ MNEMA_ASSUME_TTY: '1', CI: 'true' }, {}]) {
+    const root = await fixture(t);
+    await execFile('git', ['init', '-q'], { cwd: root });
+    const { stdout } = await runCli(['init'], root, { ...setupEnv(home), ...env });
+    assert.match(stdout, /Run `mnema setup` to connect your apps/);
+    await assert.rejects(access(join(root, '.mcp.json')));
+  }
+});
+
+test('mnema setup --interactive --json is refused with exit code 2', async (t) => {
+  const root = await fixture(t);
+  const home = await fixture(t);
+  await assert.rejects(runCli(['setup', '--interactive', '--json'], root, setupEnv(home)), (error) => {
+    assert.equal(error.code, 2);
+    assert.match(error.stderr, /cannot be combined/);
+    return true;
+  });
+});
+
+test('mnema setup exits 1 and names the reason when a step is skipped', async (t) => {
+  const root = await fixture(t);
+  const home = await fixture(t);
+  await execFile('git', ['init', '-q'], { cwd: root });
+  await writeFile(join(root, '.mcp.json'), '{ not json');
+  await assert.rejects(runCli(['setup', '--apps', 'claude-code', '--no-git'], root, setupEnv(home)), (error) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stdout, /invalid JSON/);
+    return true;
+  });
 });

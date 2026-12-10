@@ -1,7 +1,7 @@
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { promisify } from 'node:util';
 import test from 'node:test';
@@ -337,7 +337,8 @@ test('mnema setup --interactive reads answers from piped input', async (t) => {
   child.stdin.end(['y', '1', 'y', 'y', 'y', 'n', '', '', 'y', ''].join('\n'));
   const code = await new Promise((resolveExit) => { child.on('close', resolveExit); });
   assert.equal(code, 0, stderr);
-  assert.match(stdout, /Which apps should use Mnema\?/);
+  assert.match(stderr, /Which apps should use Mnema\?/);
+  assert.equal(stdout, '');
   assert.ok((await readJson(join(sb.root, '.mcp.json'))).mcpServers.mnema);
   assert.ok(await exists(join(sb.root, '.mnema', 'events.jsonl')));
 });
@@ -391,7 +392,7 @@ test('removal plans one step per config file and names the shared Codex file cle
     hooks: { codex: true, antigravity: true },
     mcp: { 'claude-desktop': both, antigravity: both, codex: both },
   });
-  const choices = { ...FIRST_RUN, apps: [], git: false };
+  const choices = { ...FIRST_RUN, apps: [], git: false, scope: 'user' };
   const removals = planSetup({ detected: fakeDetected(), current, choices, allowRemove: true }).filter((a) => a.kind === 'mcp');
   const labels = removals.map((action) => action.label);
   assert.equal(new Set(labels).size, labels.length, `duplicate rows: ${labels.join(' | ')}`);
@@ -403,7 +404,7 @@ test('removal plans one step per config file and names the shared Codex file cle
 // ---------------------------------------------------------------------------
 // Round 3
 
-const OTHER_ROOT = '/somewhere/else';
+const OTHER_ROOT = resolve('/somewhere/else');
 const foreignCurrent = () => emptyCurrent({ mcp: { 'claude-desktop': { project: true, user: true, points_at: OTHER_ROOT } } });
 
 test('a desktop app pointing at another project is kept by default and never removed', () => {
@@ -412,7 +413,7 @@ test('a desktop app pointing at another project is kept by default and never rem
   assert.deepEqual(defaults.apps, []);
   const plan = planSetup({ detected, current: foreignCurrent(), choices: { ...FIRST_RUN, apps: [], git: false }, allowRemove: true, root: '/p' });
   assert.deepEqual(plan.map((a) => `${a.kind}:${a.client}:${a.op}`), ['mcp:claude-desktop:keep']);
-  assert.match(plan[0].reason, /points at \/somewhere\/else; run setup there or pick it to repoint/);
+  assert.equal(plan[0].reason, `points at ${OTHER_ROOT}; run setup there or pick it to repoint`);
 });
 
 test('picking that app explicitly plans a repoint that names the old project', () => {
@@ -420,7 +421,7 @@ test('picking that app explicitly plans a repoint that names the old project', (
   const plan = planSetup({ detected, current: foreignCurrent(), choices: { ...FIRST_RUN, apps: ['claude-desktop'], hooks: false, git: false }, root: '/p' });
   assert.equal(plan.length, 1);
   assert.equal(plan[0].repoint, true);
-  assert.match(plan[0].label, /repoint from \/somewhere\/else/);
+  assert.ok(plan[0].label.includes(`repoint from ${OTHER_ROOT}`));
 });
 
 test('--yes leaves another project\'s desktop entry alone and says why; --apps repoints it', async (t) => {
@@ -432,7 +433,7 @@ test('--yes leaves another project\'s desktop entry alone and says why; --apps r
 
   const kept = await run(sb, { shared: { yes: true } }, { detect: async () => ({ ...fakeDetected(['claude-desktop'], { mcp: { 'claude-desktop': { project: true, user: true, points_at: OTHER_ROOT } } }) }) });
   assert.equal(await readFile(configPath, 'utf8'), before);
-  assert.match(JSON.stringify(kept.result.results), /points at \/somewhere\/else/);
+  assert.ok(kept.result.results.some((row) => row.reason.includes(`points at ${OTHER_ROOT}`)));
 
   await run(sb, { raw: { apps: ['claude-desktop'] }, shared: { yes: true } }, { detect: async () => fakeDetected(['claude-desktop'], { mcp: { 'claude-desktop': { project: true, user: true, points_at: OTHER_ROOT } } }) });
   assert.equal((await readJson(configPath)).mcpServers.mnema.args.at(-1), sb.root);
@@ -445,4 +446,75 @@ test('Antigravity CLI is labelled as tool-capable and is never part of auto\'s d
   const { text } = await run(sb, {}, { answers: ['none', 'y', 'n', '', '', 'n'], detect: async () => detected });
   assert.match(text, /agy-cli \(found; only used when picked; it can read files\)/);
   assert.match(text, /auto \(recommended; no AI tool found/);
+});
+
+// ---------------------------------------------------------------------------
+// Round 4
+
+import { applyMcp } from '../lib/memory/mcp-install.mjs';
+
+test('a warning or skipped step makes the run not ok, with the reason in the report', async (t) => {
+  const sb = await sandbox(t);
+  await writeFile(join(sb.root, '.mcp.json'), '{ not json');
+  const { result, text } = await run(sb, { raw: { apps: ['claude-code'] }, shared: { yes: true } });
+  assert.equal(result.ok, false);
+  assert.match(text, /invalid JSON/);
+  assert.match(text, /need attention/);
+  // Guidance-only skips (Claude Code has no editable user file) are not failures.
+  const user = await run(await sandbox(t), { raw: { apps: ['claude-code'], scope: 'user', noHooks: true, noGit: true }, shared: { yes: true } });
+  assert.equal(user.result.ok, true);
+});
+
+test('when project memory cannot be created, hooks and MCP are not installed', async (t) => {
+  const sb = await sandbox(t);
+  await writeFile(join(sb.root, '.mnema'), 'in the way');
+  const { result } = await run(sb, { raw: { apps: ['claude-code'] }, shared: { yes: true } });
+  assert.equal(result.ok, false);
+  assert.equal(await exists(join(sb.root, '.mcp.json')), false);
+  assert.equal(await exists(join(sb.root, '.claude', 'settings.json')), false);
+  assert.ok(result.results.some((row) => /not run/.test(row.reason)));
+});
+
+test('--yes on a re-run keeps each app\'s own state instead of re-adding what was removed', async (t) => {
+  const sb = await sandbox(t);
+  await run(sb, { raw: { apps: ['claude-code', 'codex'], noGit: true }, shared: { yes: true } });
+  await applyMcp(sb.root, { clients: ['codex'], scope: 'project', action: 'uninstall', env: sb.env, home: sb.home });
+  const codexFile = join(sb.root, '.codex', 'config.toml');
+  assert.equal(await exists(codexFile), false);
+  await run(sb, { raw: { noGit: true }, shared: { yes: true } });
+  assert.equal(await exists(codexFile), false, 'codex MCP stays removed');
+  assert.ok((await readJson(join(sb.root, '.mcp.json'))).mcpServers.mnema);
+  assert.ok(await exists(join(sb.root, '.codex', 'hooks.json')), 'codex hooks are kept');
+});
+
+test('unticking at project scope leaves user-level CLI files alone; user scope removes them', () => {
+  const both = { project: true, user: true, points_at: null };
+  const current = emptyCurrent({ mcp: { codex: both, 'gemini-cli': both, 'claude-desktop': both } });
+  const choices = { ...FIRST_RUN, apps: [], git: false };
+  const projectScope = planSetup({ detected: fakeDetected(), current, choices, allowRemove: true, root: '/p' }).filter((a) => a.op === 'remove');
+  assert.deepEqual(projectScope.map((a) => `${a.client}:${a.scope}`).sort(), ['claude-desktop:user', 'codex:project', 'gemini-cli:project']);
+  const userScope = planSetup({ detected: fakeDetected(), current, choices: { ...choices, scope: 'user' }, allowRemove: true, root: '/p' }).filter((a) => a.op === 'remove');
+  assert.deepEqual(userScope.map((a) => `${a.client}:${a.scope}`).sort(), ['claude-desktop:user', 'codex:project', 'codex:user', 'gemini-cli:project', 'gemini-cli:user']);
+});
+
+test('project paths compare without trailing separators, and case-insensitively on Windows', () => {
+  const entry = (pointsAt) => emptyCurrent({ mcp: { 'claude-desktop': { project: true, user: true, points_at: pointsAt } } });
+  const detected = fakeDetected(['claude-desktop']);
+  assert.deepEqual(defaultChoices({ detected, current: entry('/p/'), root: '/p' }).apps, ['claude-desktop']);
+  const windows = { ...detected, platform: 'win32' };
+  assert.deepEqual(defaultChoices({ detected: windows, current: entry('c:\\proj\\'), root: 'C:\\Proj' }).apps, ['claude-desktop']);
+  assert.deepEqual(defaultChoices({ detected, current: entry('/other'), root: '/p' }).apps, []);
+});
+
+test('with piped input and a non-terminal stdout, prompts go to stderr', async (t) => {
+  const sb = await sandbox(t);
+  const child = spawn(process.execPath, [cli, 'setup', '--interactive', '--root', sb.root], { cwd: sb.root, env: sb.env, stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => { stdout += chunk; });
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  child.stdin.end(['n', 'none', 'n', 'n', '', '', 'n', ''].join('\n'));
+  await new Promise((resolveExit) => { child.on('close', resolveExit); });
+  assert.equal(stdout, '');
+  assert.match(stderr, /Which apps should use Mnema\?/);
 });

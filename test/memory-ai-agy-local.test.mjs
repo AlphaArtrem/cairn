@@ -38,6 +38,19 @@ async function executable(path, text) {
   return path;
 }
 
+// Installs a fake CLI named `name` in <dir>/bin that runs the Node program in
+// `body`. POSIX: an executable script with a node shebang. Windows: the program
+// in <name>.js and a <name>.cmd shim that runs it with node, so discovery goes
+// through PATHEXT and the launch through cmd.exe, as for a real npm shim.
+async function installBin(dir, name, body) {
+  if (process.platform !== 'win32') return executable(join(dir, 'bin', name), `#!${process.execPath}\n${body}`);
+  await mkdir(join(dir, 'bin'), { recursive: true });
+  await writeFile(join(dir, 'bin', `${name}.js`), body, 'utf8');
+  const shim = join(dir, 'bin', `${name}.cmd`);
+  await writeFile(shim, `@echo off\r\n"${process.execPath}" "${join(dir, 'bin', `${name}.js`)}" %*\r\n`, 'utf8');
+  return shim;
+}
+
 // A fake `agy`: logs argv, cwd, stdin, and the review-request.md it finds in
 // its working folder (the temp folder is removed after the call), then answers
 // by the mode in `modeFile`.
@@ -45,8 +58,7 @@ async function fakeAgy(dir, mode = 'success') {
   const log = join(dir, 'agy-calls.jsonl');
   const modeFile = join(dir, 'agy-mode.txt');
   await writeFile(modeFile, mode, 'utf8');
-  const script = `#!${process.execPath}
-const fs = require('fs');
+  const script = `const fs = require('fs');
 const stdin = (() => { try { return fs.readFileSync(0, 'utf8'); } catch { return ''; } })();
 let request = null;
 try { request = fs.readFileSync('review-request.md', 'utf8'); } catch {}
@@ -59,7 +71,7 @@ if (mode === 'error') { process.stdout.write(JSON.stringify({ conversation_id: '
 if (mode === 'notice') process.stderr.write('Tool use is not permitted in print mode; continuing without tools.\\n');
 process.stdout.write(JSON.stringify({ conversation_id: 'c1', status: 'SUCCESS', response: JSON.stringify(verdict), usage: {} }));
 `;
-  const path = await executable(join(dir, 'bin', 'agy'), script);
+  const path = await installBin(dir, 'agy', script);
   return {
     path,
     setMode: (value) => writeFile(modeFile, value, 'utf8'),
@@ -73,7 +85,7 @@ async function fakeLoginCli(dir, tool, { loggedIn = true } = {}) {
   const body = tool === 'claude'
     ? `process.stdout.write(JSON.stringify({ loggedIn: ${loggedIn}, authMethod: 'claude.ai' }));`
     : `process.stdout.write(${loggedIn ? "'Logged in using ChatGPT\\n'" : "'Not logged in\\n'"});`;
-  return executable(join(dir, 'bin', tool), `#!${process.execPath}\n${body}\nprocess.exit(${loggedIn ? 0 : 1});\n`);
+  return installBin(dir, tool, `${body}\nprocess.exit(${loggedIn ? 0 : 1});\n`);
 }
 
 async function refusingFetch() {
@@ -101,7 +113,11 @@ function machine({ home, path = '', env = {}, fetchImpl = refusingFetch } = {}) 
   clearCliLoginCache();
   clearKeychainCache();
   clearProbeCache();
-  return machineContext({ env: { HOME: home, PATH: path, ...env }, home, platform: 'linux', fetchImpl, systemDirs: [] });
+  // On Windows the fake CLIs are .cmd shims: keep what cmd.exe needs to start.
+  const windows = process.platform === 'win32'
+    ? { ComSpec: process.env.ComSpec, SystemRoot: process.env.SystemRoot, PATHEXT: process.env.PATHEXT, TEMP: process.env.TEMP, TMP: process.env.TMP }
+    : {};
+  return machineContext({ env: { HOME: home, PATH: path, ...windows, ...env }, home, platform: process.platform, fetchImpl, systemDirs: [] });
 }
 
 function autoAi(overrides = {}) {
@@ -178,11 +194,17 @@ test('agy review passes the whole request inline after -p and leaves the project
 
   const [call] = await agy.calls();
   assert.equal(call.argv[0], '-p');
-  assert.ok(call.argv[1].includes('mem_agy_test') && call.argv[1].includes('review_data'), 'the full request is the prompt');
   assert.deepEqual(call.argv.slice(2), ['--output-format', 'json', '--mode', 'plan', '--print-timeout', '40s']);
-  assert.equal(call.request, null, 'no request file is needed when the prompt fits inline');
+  if (process.platform === 'win32') {
+    // Windows always uses the request file (short, fixed command line).
+    assert.equal(call.argv[1], AGY_REVIEW_PROMPT);
+    assert.ok(call.request.includes('mem_agy_test'));
+  } else {
+    assert.ok(call.argv[1].includes('mem_agy_test') && call.argv[1].includes('review_data'), 'the full request is the prompt');
+    assert.equal(call.request, null, 'no request file is needed when the prompt fits inline');
+  }
   assert.equal(call.stdin, '');
-  assert.ok(!call.cwd.startsWith(dir + '/bin'), 'runs in a temporary folder');
+  assert.ok(!call.cwd.startsWith(join(dir, 'bin')), 'runs in a temporary folder');
   assert.equal(call.env.MNEMA_HOOKS_DISABLED, '1');
 });
 
