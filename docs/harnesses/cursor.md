@@ -25,6 +25,10 @@ The hooks:
 - `preCompact`: saves unrecorded outcomes before the chat is compacted.
 - `stop`: captures repeated shell failures and new scripts.
 
+The Cursor CLI (`cursor-agent`) runs the same project hooks. In print mode (`cursor-agent -p`) Cursor does not run the `stop` hook, so nothing is captured at the end of a scripted run; interactive sessions capture as usual.
+
+On macOS, newer Cursor releases install as **Grok Build.app**; setup detects either name.
+
 Hooks fail open: if Mnema is not installed, Cursor is told to allow the action. On Windows, project hooks use cross-platform Node wrappers and user hooks use `cmd /c` checks under `%USERPROFILE%\.cursor\`.
 
 ## Remove it

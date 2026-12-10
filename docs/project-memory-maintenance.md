@@ -353,7 +353,7 @@ The note is ranked from the headings and topics memory recorded, so it costs one
 
 ## Semantic Judgement
 
-The scaffold turns on semantic retrieval with embeddings provider `auto`: your OpenAI-compatible embeddings endpoint, else LM Studio with an embedding model, else Ollama with `nomic-embed-text`, else Voyage AI when `VOYAGE_API_KEY` is set, else the built-in offline `local` provider. Nothing needs configuring, and a provider that fails during a search falls back to `local` for the rest of the call, with a line in the answer saying so. `embeddings warm` does not fall back: it stops with the provider's error and a hint (see [Troubleshooting](./troubleshooting.md)). The order and how to pin a provider are on [Which AI It Uses](./ai-providers.mdx).
+The scaffold turns on semantic retrieval with embeddings provider `auto`: your OpenAI-compatible embeddings endpoint, else LM Studio with an embedding model, else Ollama with `nomic-embed-text`, else the built-in offline `local` provider. Voyage AI is used only when you pick it. Nothing needs configuring, and a provider that fails during a search falls back to `local` for the rest of the call, with a line in the answer saying so. `embeddings warm` does not fall back: it stops with the provider's error and a hint (see [Troubleshooting](./troubleshooting.md)). The order and how to pin a provider are on [Which AI It Uses](./ai-providers.mdx).
 
 ```bash
 mnema embeddings warm                               # embed every current accepted record and archive chunk now

@@ -551,6 +551,27 @@ function codexItem(item) {
   return JSON.stringify({ type: 'event_msg', payload: { type: 'item_completed', thread_id: 't', turn_id: 'u', item } });
 }
 
+// Cursor agent transcripts: `{ role, message: { content: [...] } }` lines with
+// tool_use blocks and no tool results, ending in `{ type: "turn_ended" }`.
+test('the transcript parser reads Cursor agent transcripts: commands, edits and new scripts, no failures', () => {
+  const root = '/work/project';
+  const use = (name, input) => ({ type: 'tool_use', name, input });
+  const text = [
+    JSON.stringify({ role: 'user', message: { content: [{ type: 'text', text: '<user_query>add a script</user_query>' }] } }),
+    JSON.stringify({ role: 'assistant', message: { content: [{ type: 'text', text: 'On it.' }, use('Write', { path: '/work/project/scripts/greet.sh', contents: 'echo hello\n' })] } }),
+    JSON.stringify({ role: 'assistant', message: { content: [use('Shell', { command: 'chmod +x scripts/greet.sh && ./scripts/greet.sh', description: 'run it' })] } }),
+    JSON.stringify({ role: 'assistant', message: { content: [use('StrReplace', { path: '/work/project/README.md', old_string: 'a', new_string: 'b' })] } }),
+    JSON.stringify({ role: 'assistant', message: { content: [use('Read', { path: '/work/project/src/app.js' }), use('Grep', { path: '.', pattern: 'x' })] } }),
+    JSON.stringify({ type: 'turn_ended', status: 'success' }),
+  ].join('\n');
+  const parsed = parseTranscript(text, { root });
+  assert.equal(parsed.format, 'cursor');
+  assert.deepEqual(parsed.commands, ['chmod +x scripts/greet.sh && ./scripts/greet.sh']);
+  assert.deepEqual(parsed.files, ['scripts/greet.sh', 'README.md'], 'reads and searches are not edits');
+  assert.deepEqual(parsed.scripts, ['scripts/greet.sh']);
+  assert.deepEqual(parsed.failures, [], 'Cursor transcripts carry no tool results');
+});
+
 test('the transcript parser reads Codex code-mode sessions from their completed items', () => {
   const root = '/work/project';
   const shell = (script) => ['/bin/zsh', '-lc', script];

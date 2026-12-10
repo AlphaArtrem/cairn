@@ -303,8 +303,9 @@ mnema embeddings warm [--root <dir>] [--json]
 ```text
 mnema ai status [--root <dir>] [--json]
                shows which AI each memory role uses on this machine and why: the reviewer (a configured
-               OpenAI-compatible endpoint, else the Claude Code CLI, else the Codex CLI, else machine checks
-               only) and embeddings (configured endpoint, LM Studio, Ollama, Voyage, local); never shows keys
+               OpenAI-compatible endpoint, else the Claude Code CLI, the Codex CLI, LM Studio, Ollama, else
+               machine checks only; the Antigravity CLI only when picked) and embeddings (configured endpoint,
+               LM Studio, Ollama, else the built-in offline method; Voyage only when picked); never shows keys
 mnema ai reset [<provider>] [--root <dir>] [--json]
                forgets that a provider was unavailable (out of quota, signed out, failing) so the next run
                asks it again; without a provider, clears all; prints what it cleared

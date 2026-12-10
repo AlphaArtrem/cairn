@@ -70,6 +70,15 @@ test('CLIs on an injected PATH and fake .app bundles are detected', { skip: proc
   assert.equal(typeof aiClis.agy.found, 'boolean');
 });
 
+test('Cursor is detected under its newer macOS app name, Grok Build.app', async (t) => {
+  const s = await sandbox(t);
+  await mkdir(join(s.apps, 'Grok Build.app'));
+  const { apps } = await detectEnvironment(base(s));
+  assert.equal(apps.cursor.desktop.found, true);
+  assert.equal(apps.cursor.desktop.path, join(s.apps, 'Grok Build.app'));
+  assert.equal(apps.cursor.detected, true);
+});
+
 test('Codex.app and Antigravity.app count as desktop installs', async (t) => {
   const s = await sandbox(t);
   await mkdir(join(s.apps, 'Codex.app'));

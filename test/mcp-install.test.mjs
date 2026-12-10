@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, posix, resolve, win32 } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MCP_CLIENTS, applyCopilotInstructions, applyMcp, genericMcpSnippet, mcpConfigPath } from '../lib/memory/mcp-install.mjs';
-import { mcpLaunchCommand, applyCursorExtras } from '../lib/memory/hook-install.mjs';
+import { mcpLaunchCommand, applyCursorExtras, stableNodePath } from '../lib/memory/hook-install.mjs';
 
 // Resolved for the host so expectations hold on POSIX and on Windows.
 const DEV_BIN = resolve('/opt/dev/mnema/bin/mnema-mcp.mjs');
@@ -24,7 +24,7 @@ const exists = (path) => stat(path).then(() => true, () => false);
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
 
 test('mcpLaunchCommand covers npx cache, global install, and dev checkout', () => {
-  const posixCtx = { platform: 'linux', scope: 'project' };
+  const posixCtx = { platform: 'linux', scope: 'project', env: {} };
   assert.deepEqual(mcpLaunchCommand({ ...posixCtx, mcpBin: '/h/.npm/_npx/abc/node_modules/mnema/bin/mnema-mcp.mjs', root: '/p' }),
     { command: 'npx', args: ['-y', '--package=mnema', 'mnema-mcp', '--root', '/p'] });
   assert.deepEqual(mcpLaunchCommand({ ...posixCtx, mcpBin: '/usr/local/lib/node_modules/mnema/bin/mnema-mcp.mjs', root: '/p' }),
@@ -33,6 +33,22 @@ test('mcpLaunchCommand covers npx cache, global install, and dev checkout', () =
     { command: process.execPath, args: [DEV_BIN, '--root', '/p'] });
   assert.deepEqual(mcpLaunchCommand({ ...posixCtx, mcpBin: DEV_BIN, root: '/p', scope: 'user' }),
     { command: process.execPath, args: [DEV_BIN] });
+});
+
+test('dev-checkout entries use a stable node link on PATH when it is this same node', { skip: process.platform === 'win32' && 'needs a POSIX symlink' }, async (t) => {
+  const s = await sandbox(t);
+  const same = join(s.base, 'same');
+  const other = join(s.base, 'other');
+  await mkdir(same);
+  await mkdir(other);
+  await symlink(process.execPath, join(same, 'node'));
+  await writeFile(join(other, 'node'), '#!/bin/sh\n', { mode: 0o755 });
+  // A different node earlier on PATH is skipped; the link to this node is used.
+  const env = { ...s.env, PATH: `${other}:${same}` };
+  assert.equal(stableNodePath({ env, platform: 'darwin' }), join(same, 'node'));
+  assert.equal(stableNodePath({ env: { PATH: other }, platform: 'darwin' }), process.execPath, 'no matching link: this node');
+  const r = await applyMcp(s.root, { ...s, env, clients: ['gemini-cli'], scope: 'project', action: 'install' });
+  assert.equal((await readJson(r.changes[0].path)).mcpServers.mnema.command, join(same, 'node'));
 });
 
 test('applyCursorExtras still writes the same MCP entry through the shared helper', async (t) => {
@@ -215,7 +231,7 @@ test('codex user scope honors CODEX_HOME', async (t) => {
 
 test('genericMcpSnippet is JSON any stdio client can use', () => {
   const parsed = JSON.parse(genericMcpSnippet({ root: '/p', mcpBin: DEV_BIN }));
-  assert.deepEqual(parsed.mcpServers.mnema, { command: process.execPath, args: [DEV_BIN, '--root', P] });
+  assert.deepEqual(parsed.mcpServers.mnema, { command: stableNodePath(), args: [DEV_BIN, '--root', P] });
 });
 
 test('copilot instructions: managed block create, idempotent, preserve, remove', async (t) => {
@@ -241,7 +257,7 @@ test('copilot instructions: managed block create, idempotent, preserve, remove',
 // ---------------------------------------------------------------------------
 // Round 3
 
-import { chmod, symlink } from 'node:fs/promises';
+import { chmod } from 'node:fs/promises';
 
 test('user-level CLI files (Codex, Gemini CLI) omit --root; desktop app files keep it', async (t) => {
   const s = await sandbox(t);
