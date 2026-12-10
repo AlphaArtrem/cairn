@@ -170,3 +170,42 @@ test('Cursor Windows user hooks emit cmd /c fail-open entries and MCP rewrites e
     assert.ok(cmd.includes(`hook ${event} --cursor`), event);
   }
 });
+
+test('removing the Cursor MCP entry deletes an otherwise empty project file and keeps other servers', async (t) => {
+  const root = await fixture(t);
+  const mcp = join(root, CURSOR_MCP_PATH);
+  await applyCursorExtras(root, { action: 'install' });
+  await applyCursorExtras(root, { action: 'uninstall' });
+  await assert.rejects(readFile(mcp, 'utf8'), { code: 'ENOENT' });
+
+  await applyCursorExtras(root, { action: 'install' });
+  const withOther = JSON.parse(await readFile(mcp, 'utf8'));
+  withOther.mcpServers.other = { command: 'x' };
+  await writeFile(mcp, `${JSON.stringify(withOther)}\n`);
+  await applyCursorExtras(root, { action: 'uninstall' });
+  assert.deepEqual(JSON.parse(await readFile(mcp, 'utf8')), { mcpServers: { other: { command: 'x' } } });
+});
+
+test('removing one hook target keeps the shared shim until no hook target is left', async (t) => {
+  const root = await fixture(t);
+  await execFile('git', ['init', '-q'], { cwd: root });
+  await initMemoryProject(root);
+  await applyHooks(root, { action: 'install', targets: ['claude', 'cursor'] });
+  const afterCursor = await applyHooks(root, { action: 'uninstall', targets: ['cursor'] });
+  assert.equal(afterCursor.shim, undefined, 'the shim stays while Claude hooks use it');
+  await readFile(join(root, '.mnema', 'bin', 'mnema'), 'utf8');
+  const afterClaude = await applyHooks(root, { action: 'uninstall', targets: ['claude'] });
+  assert.equal(afterClaude.shim.result, 'removed');
+});
+
+test('mnema hooks uninstall --targets cursor also removes the Cursor MCP entry and rule', async (t) => {
+  const root = await fixture(t);
+  await execFile('git', ['init', '-q'], { cwd: root });
+  const env = { ...process.env, MNEMA_DISCOVERY: 'off' };
+  await execFile(process.execPath, [cli, 'init'], { cwd: root, env });
+  await execFile(process.execPath, [cli, 'setup', 'cursor'], { cwd: root, env });
+  await readFile(join(root, '.cursor', 'rules', 'mnema.mdc'), 'utf8');
+  await execFile(process.execPath, [cli, 'hooks', 'uninstall', '--targets', 'cursor'], { cwd: root, env });
+  await assert.rejects(readFile(join(root, '.cursor', 'mcp.json'), 'utf8'), { code: 'ENOENT' });
+  await assert.rejects(readFile(join(root, '.cursor', 'rules', 'mnema.mdc'), 'utf8'), { code: 'ENOENT' });
+});

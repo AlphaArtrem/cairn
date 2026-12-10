@@ -170,3 +170,12 @@ test('existing reports the store, hooks summary, and installed MCP entries', asy
   assert.equal(existing.mcp.codex.project, false);
   assert.ok(existing.hooks === null || Array.isArray(existing.hooks.targets));
 });
+
+test('OLLAMA_HOST goes through the shared parser (wildcard host, missing port)', async (t) => {
+  const s = await sandbox(t);
+  const seen = [];
+  const fetchImpl = async (url) => { seen.push(String(url)); return { ok: true, json: async () => ({ models: [{ name: 'm' }] }) }; };
+  const { localModels } = await detectEnvironment({ root: s.root, env: { HOME: s.home, PATH: s.bin, OLLAMA_HOST: '0.0.0.0' }, platform: 'linux', home: s.home, fetchImpl, systemDirs: [], systemAppDirs: [] });
+  assert.equal(localModels.ollama.base_url, 'http://127.0.0.1:11434');
+  assert.ok(seen.includes('http://127.0.0.1:11434/api/tags'));
+});

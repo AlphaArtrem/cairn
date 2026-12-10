@@ -35,6 +35,7 @@ const sidebars = {
     'harnesses/codex',
     'harnesses/cursor',
     'harnesses/antigravity',
+    'harnesses/other-apps',
     'mcp/index',
     'project-memory-mcp',
   ],

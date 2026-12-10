@@ -86,3 +86,55 @@ test('mnema setup all wires claude, codex, cursor, antigravity, and git', async 
   await access(join(root, '.agents', 'hooks.json'));
   await access(join(root, '.git', 'hooks', 'post-commit'));
 });
+
+function setupEnv(base) {
+  return { HOME: base, USERPROFILE: base, APPDATA: join(base, 'AppData'), CODEX_HOME: join(base, '.codex'), NO_COLOR: '1' };
+}
+
+test('mnema setup --help describes the guided setup and its flags', async () => {
+  const { stdout } = await runCli(['setup', '--help'], fromRepoRoot());
+  for (const flag of ['--yes', '--apps', '--status', '--dry-run', '--interactive', '--scope', '--ai', '--embeddings']) {
+    assert.ok(stdout.includes(flag), `${flag} is documented`);
+  }
+});
+
+test('mnema setup --apps --json connects the named apps and a second run changes nothing', async (t) => {
+  const root = await fixture(t);
+  const home = await fixture(t);
+  await execFile('git', ['init', '-q'], { cwd: root });
+  const args = ['setup', '--apps', 'claude-code,vscode', '--no-git', '--json'];
+  const first = JSON.parse((await runCli(args, root, setupEnv(home))).stdout);
+  assert.equal(first.mode, 'apply');
+  await access(join(root, '.mcp.json'));
+  await access(join(root, '.vscode', 'mcp.json'));
+  const second = JSON.parse((await runCli(args, root, setupEnv(home))).stdout);
+  assert.deepEqual(second.results.filter((row) => !['unchanged', 'skipped'].includes(row.result)), []);
+});
+
+test('mnema setup --status --json writes nothing', async (t) => {
+  const root = await fixture(t);
+  const home = await fixture(t);
+  const out = JSON.parse((await runCli(['setup', '--status', '--json'], root, setupEnv(home))).stdout);
+  assert.equal(out.mode, 'status');
+  await assert.rejects(access(join(root, '.mnema')));
+  await assert.rejects(access(join(root, '.mcp.json')));
+});
+
+test('mnema setup with no arguments and no terminal keeps the old default and prints a hint', async (t) => {
+  const root = await fixture(t);
+  const home = await fixture(t);
+  await execFile('git', ['init', '-q'], { cwd: root });
+  const { stdout, stderr } = await runCli(['setup', '--json'], root, setupEnv(home));
+  assert.deepEqual(JSON.parse(stdout).targets, ['claude', 'git']);
+  assert.match(stderr, /mnema setup --yes/);
+});
+
+test('mnema init --yes creates memory and then runs the guided setup', async (t) => {
+  const root = await fixture(t);
+  const home = await fixture(t);
+  await execFile('git', ['init', '-q'], { cwd: root });
+  const { stdout } = await runCli(['init', '--yes'], root, setupEnv(home));
+  assert.match(stdout, /Initialized project memory/);
+  assert.match(stdout, /Setup plan:/);
+  await access(join(root, '.mnema', 'events.jsonl'));
+});
