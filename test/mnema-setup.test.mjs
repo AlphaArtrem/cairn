@@ -48,7 +48,7 @@ test('mnema --help shows concise core commands; --help --all shows full referenc
   assert.match(fullHelp, /triage/);
 });
 
-test('mnema setup cursor installs hooks, MCP server config, and alwaysApply rule', async (t) => {
+test('mnema setup cursor installs hooks and the alwaysApply rule, and adds MCP only with --mcp', async (t) => {
   const root = await fixture(t);
   await execFile('git', ['init', '-q'], { cwd: root });
   await runCli(['init'], root);
@@ -62,13 +62,24 @@ test('mnema setup cursor installs hooks, MCP server config, and alwaysApply rule
   assert.ok(hooks.hooks.preCompact);
   assert.ok(hooks.hooks.stop);
 
-  const mcp = JSON.parse(await readFile(join(root, '.cursor', 'mcp.json'), 'utf8'));
-  assert.ok(mcp.mcpServers.mnema);
-  assert.match(mcp.mcpServers.mnema.args[0], /mnema-mcp\.mjs$/);
+  await assert.rejects(access(join(root, '.cursor', 'mcp.json')), 'MCP is opt-in for Cursor');
 
   const rule = await readFile(join(root, '.cursor', 'rules', 'mnema.mdc'), 'utf8');
   assert.match(rule, /alwaysApply: true/);
   assert.match(rule, /mnema attempt/);
+
+  await runCli(['setup', 'cursor', '--mcp', '--json'], root);
+  const mcp = JSON.parse(await readFile(join(root, '.cursor', 'mcp.json'), 'utf8'));
+  assert.ok(mcp.mcpServers.mnema);
+  assert.match(mcp.mcpServers.mnema.args[0], /mnema-mcp\.mjs$/);
+});
+
+test('mnema setup rejects --mcp together with --no-mcp', async (t) => {
+  const root = await fixture(t);
+  await assert.rejects(runCli(['setup', 'cursor', '--mcp', '--no-mcp'], root), (error) => {
+    assert.match(error.stderr, /--mcp and --no-mcp cannot be used together/);
+    return true;
+  });
 });
 
 test('mnema setup all wires claude, codex, cursor, antigravity, and git', async (t) => {
@@ -82,7 +93,7 @@ test('mnema setup all wires claude, codex, cursor, antigravity, and git', async 
   await access(join(root, '.claude', 'settings.json'));
   await access(join(root, '.codex', 'hooks.json'));
   await access(join(root, '.cursor', 'hooks.json'));
-  await access(join(root, '.cursor', 'mcp.json'));
+  await assert.rejects(access(join(root, '.cursor', 'mcp.json')));
   await access(join(root, '.agents', 'hooks.json'));
   await access(join(root, '.git', 'hooks', 'post-commit'));
 });
@@ -102,10 +113,10 @@ test('mnema setup --apps --json connects the named apps and a second run changes
   const root = await fixture(t);
   const home = await fixture(t);
   await execFile('git', ['init', '-q'], { cwd: root });
-  const args = ['setup', '--apps', 'claude-code,vscode', '--no-git', '--json'];
+  const args = ['setup', '--apps', 'claude-code,vscode', '--mcp-scope', 'project', '--no-git', '--json'];
   const first = JSON.parse((await runCli(args, root, setupEnv(home))).stdout);
   assert.equal(first.mode, 'apply');
-  await access(join(root, '.mcp.json'));
+  await assert.rejects(access(join(root, '.mcp.json')), 'Claude Code MCP is opt-in');
   await access(join(root, '.vscode', 'mcp.json'));
   const second = JSON.parse((await runCli(args, root, setupEnv(home))).stdout);
   assert.deepEqual(second.results.filter((row) => !['unchanged', 'skipped'].includes(row.result)), []);
@@ -173,7 +184,7 @@ test('mnema setup exits 1 and names the reason when a step is skipped', async (t
   const home = await fixture(t);
   await execFile('git', ['init', '-q'], { cwd: root });
   await writeFile(join(root, '.mcp.json'), '{ not json');
-  await assert.rejects(runCli(['setup', '--apps', 'claude-code', '--no-git'], root, setupEnv(home)), (error) => {
+  await assert.rejects(runCli(['setup', '--apps', 'claude-code', '--mcp', '--mcp-scope', 'project', '--no-git'], root, setupEnv(home)), (error) => {
     assert.equal(error.code, 1);
     assert.match(error.stdout, /invalid JSON/);
     return true;

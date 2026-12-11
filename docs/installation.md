@@ -16,7 +16,7 @@ From your repository:
 npx mnema setup
 ```
 
-The wizard finds the AI apps on your machine, asks which to connect, and offers to turn on hooks, the MCP server, Git hooks and nightly upkeep. It also asks which AI to use for review and search (the default is automatic) and shows a summary before changing anything. If the repository has no `.mnema/` folder yet, it offers to create one. `npx mnema init` creates the project memory and, when you are at a terminal (outside CI), carries on into the wizard; with `--yes` it applies the detected defaults instead, and otherwise it only prints a hint to run `mnema setup`.
+The wizard finds the AI apps on your machine, asks which to connect, and offers to turn on hooks, the MCP server (optional for apps with hooks), Git hooks and nightly upkeep. It also asks which AI to use for review and search (the default is automatic) and shows a summary before changing anything. If the repository has no `.mnema/` folder yet, it offers to create one. `npx mnema init` creates the project memory and, when you are at a terminal (outside CI), carries on into the wizard; with `--yes` it applies the detected defaults instead, and otherwise it only prints a hint to run `mnema setup`.
 
 Re-run `npx mnema setup` whenever you want to change something. It shows what is connected now, only edits Mnema's own entries, and keeps your other settings.
 
@@ -44,7 +44,9 @@ npx mnema setup --yes --dry-run                        # show the plan; changes 
 | --- | --- |
 | `--yes` | Accept detected defaults, or keep the current state on a re-run. |
 | `--apps a,b` | Apps to connect: `claude-code`, `claude-desktop`, `codex`, `chatgpt-desktop`, `gemini-cli`, `antigravity`, `cursor`, `vscode`. |
-| `--no-hooks` / `--no-mcp` / `--no-git` | Skip app hooks, the MCP server entry, or Git hooks and the merge driver. |
+| `--mcp-scope user\|project` | Where MCP entries go: `user` (default, all projects; the server finds the project from the app) or `project` (this project only). Apps with a single user-level config (Claude Desktop, Antigravity) always use it. `--scope` controls hooks only. |
+| `--mcp` | Also add the MCP server for apps that have hooks (Claude Code, Codex CLI / IDE extension, Antigravity, Cursor). Without it they get memory through hooks and the `mnema` CLI; Claude Desktop, ChatGPT desktop (its chats do not run project hooks), VS Code and Gemini CLI always get MCP. An existing MCP entry is kept on re-run. Cannot be combined with `--no-mcp`. |
+| `--no-hooks` / `--no-mcp` / `--no-git` | Skip app hooks, the MCP server entry, or Git hooks and the merge driver. Git hooks are otherwise installed on every run where they are missing. |
 | `--schedule` | Also install the nightly upkeep job (off by default). |
 | `--ai <provider>` | AI reviewer: `auto` (default), `claude-cli`, `codex-cli`, `agy-cli`, `lmstudio`, `ollama`, `openai`, `anthropic` or `none`. See [Which AI It Uses](./ai-providers.mdx). |
 | `--embeddings <provider>` | Search provider; default `auto`. |

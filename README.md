@@ -18,15 +18,19 @@ Live docs: <https://alphaartrem.github.io/mnema/> | Visual walkthrough: <https:/
 
 `mnema setup` finds the apps you have and connects each one the way it supports.
 
-| App | Hooks (run automatically) | MCP (tools the agent can call) | Instructions |
-| :--- | :---: | :---: | :---: |
-| Claude Code (CLI and Desktop) | Yes (CLI) | Yes | `CLAUDE.md` |
-| Codex CLI and ChatGPT/Codex desktop | Yes (CLI) | Yes | `AGENTS.md` |
-| Gemini CLI | - | Yes | - |
-| Antigravity (CLI and desktop) | Yes | Yes | `.agents/rules` |
-| Cursor | Yes | Yes | Cursor rule |
-| VS Code / GitHub Copilot | - | Yes | Copilot instructions |
-| Any stdio MCP client | - | Yes | - |
+| App | How Mnema reaches it | Instructions |
+| :--- | :--- | :---: |
+| Claude Code (CLI) | Hooks + `mnema` CLI (automatic); MCP optional (`--mcp`) | `CLAUDE.md` |
+| Codex CLI / IDE extension | Hooks + `mnema` CLI (automatic); MCP optional; approve the hooks once via `/hooks` | `AGENTS.md` |
+| Antigravity (CLI and desktop) | Hooks + `mnema` CLI (automatic); MCP optional | `.agents/rules` |
+| Cursor (also Grok Build) | Hooks + `mnema` CLI (automatic); MCP optional | Cursor rule |
+| Claude Desktop | MCP only | - |
+| ChatGPT desktop | MCP only (global); its chats do not run project hooks | - |
+| Gemini CLI | MCP only | - |
+| VS Code / GitHub Copilot | MCP only | Copilot instructions |
+| Any stdio MCP client | MCP only | - |
+
+Apps with hooks get memory automatically; add MCP with `mnema setup --mcp`. MCP is set up for all your projects by default (`--mcp-scope project` for this project only). Codex asks you to approve new hooks once (`/hooks`).
 
 Details and the exact files written: [Supported apps](docs/harnesses/index.md).
 

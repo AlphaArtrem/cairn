@@ -29,7 +29,7 @@ mnema review auto --dry-run          # what it would decide; writes nothing
 mnema review auto                    # apply: accept, reject, merge, or escalate
 mnema review auto --no-ai --limit 10 # machine checks only, ten candidates
 mnema review auto --retry-escalated  # also re-run escalations a re-anchor or a new reviewer can settle
-mnema review digest                  # what needs a human; writes projections/review-digest.md
+mnema review digest                  # what needs a human; writes projections/review-digest.md (a manual accept/reject/supersede/merge/edit refreshes an existing digest)
 mnema review digest --since 24h --json
 ```
 

@@ -984,3 +984,22 @@ test('releasing a run lock never deletes a lock another run now owns', async () 
   assert.equal(await releaseLock(first), false);
   assert.equal((await inspectLock(RUN_LOCK(root))).owner.token, 'second-run-token', 'the new holder keeps its lock file');
 });
+
+test('a manual review decision refreshes an existing digest, and creates none', async () => {
+  const root = await project({
+    inbox: [record('mem_auto_manual_escalate', { type: 'invariant', subject: 'release `build`', statement: 'Releases always run npm run build.' })],
+  });
+  const digestPath = join(root, '.mnema', 'projections', 'review-digest.md');
+  await review(root);
+  await reviewDigest(root, { since: '2026-09-01T00:00:00Z', now: NOW });
+  assert.match(await readFile(digestPath, 'utf8'), /mem_auto_manual_escalate/);
+
+  const { runReviewAction } = await import('../lib/memory/operations.mjs');
+  const rejected = await runReviewAction(root, { action: 'reject', id: 'mem_auto_manual_escalate', reviewer: 'human' });
+  assert.equal(rejected.ok, true);
+  assert.doesNotMatch(await readFile(digestPath, 'utf8'), /Needs A Human[\s\S]*mem_auto_manual_escalate/);
+
+  const bare = await project({ inbox: [record('mem_auto_manual_bare', { statement: 'scripts/build.sh runs npm run build.' })] });
+  assert.equal((await runReviewAction(bare, { action: 'reject', id: 'mem_auto_manual_bare', reviewer: 'human' })).ok, true);
+  assert.equal(await stat(join(bare, '.mnema', 'projections', 'review-digest.md')).then(() => true, () => false), false);
+});

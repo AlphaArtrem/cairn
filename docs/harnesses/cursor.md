@@ -15,7 +15,7 @@ npx mnema setup --apps cursor
 | File | What |
 | --- | --- |
 | `.cursor/hooks.json` (project) or `~/.cursor/hooks.json` (`--scope user`) | Mnema's hooks. |
-| `.cursor/mcp.json` or `~/.cursor/mcp.json` | The `mnema` MCP server, pointing at `--root <project>`. |
+| `.cursor/mcp.json` or `~/.cursor/mcp.json` | Only with `--mcp` (or an existing entry): the `mnema` MCP server, pointing at `--root <project>` (the user file uses `--root ${workspaceFolder}`, which Cursor expands to the open folder, so one global entry serves every project; `--mcp-scope project` writes `.cursor/mcp.json` instead). Hooks and the `mnema` CLI cover memory without it. |
 | `.cursor/rules/mnema.mdc` | An always-on rule that tells the agent to check Mnema before reading old docs, log experiments with `mnema attempt`, and keep `stage` and `handoff` current. |
 
 The hooks:

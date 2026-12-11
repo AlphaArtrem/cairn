@@ -84,8 +84,10 @@ test('mcpConfigPath resolves each client on darwin, win32, and linux', () => {
   assert.equal(mcpConfigPath('claude-code', winProject).path, 'C:\\work\\proj\\.mcp.json');
   assert.equal(mcpConfigPath('vscode', project).key, 'servers');
   assert.equal(mcpConfigPath('claude-code', linux).path, null);
-  assert.equal(mcpConfigPath('vscode', linux).path, null);
-  assert.ok(mcpConfigPath('vscode', linux).note);
+  // VS Code's user-level mcp.json lives in its profile folder.
+  assert.equal(mcpConfigPath('vscode', darwin).path, posix.join('/Users/a', 'Library', 'Application Support', 'Code', 'User', 'mcp.json'));
+  assert.equal(mcpConfigPath('vscode', linux).path, posix.join('/home/a', '.config', 'Code', 'User', 'mcp.json'));
+  assert.equal(mcpConfigPath('vscode', win).path, win32.join('C:\\Users\\a\\AppData\\Roaming', 'Code', 'User', 'mcp.json'));
   // Desktop apps have one config: project scope still points at the user file.
   assert.equal(mcpConfigPath('claude-desktop', project).path, mcpConfigPath('claude-desktop', linux).path);
   assert.equal(mcpConfigPath('antigravity', project).path, mcpConfigPath('antigravity', linux).path);
@@ -175,7 +177,7 @@ test('desktop clients write the user file with an absolute --root even at projec
   assert.ok(r.changes[1].path.startsWith(s.home));
 });
 
-test('vscode writes servers with type stdio; user scope and claude-code user scope are skipped with guidance', async (t) => {
+test('vscode writes servers with type stdio; user scope follows the open folder and claude-code user scope is skipped with guidance', async (t) => {
   const s = await sandbox(t);
   const r = await applyMcp(s.root, { ...s, clients: ['vscode'], scope: 'project', action: 'install' });
   assert.equal(r.changes[0].result, 'created');
@@ -183,10 +185,21 @@ test('vscode writes servers with type stdio; user scope and claude-code user sco
   assert.equal(config.servers.mnema.type, 'stdio');
   assert.equal(config.servers.mnema.command, process.execPath);
   const user = await applyMcp(s.root, { ...s, clients: ['vscode', 'claude-code'], scope: 'user', action: 'install' });
-  assert.deepEqual(user.changes.map((c) => c.result), ['skipped', 'skipped']);
-  assert.match(user.changes[0].reason, /MCP: Add Server/);
+  assert.deepEqual(user.changes.map((c) => c.result), ['created', 'skipped']);
+  const global = await readJson(user.changes[0].path);
+  assert.deepEqual(global.servers.mnema.args.slice(-2), ['--root', '${workspaceFolder}']);
   assert.match(user.changes[1].reason, /claude mcp add --scope user mnema --/);
+  // A global entry serves whichever project is open: it never pins this one.
+  assert.doesNotMatch(user.changes[1].reason, /--root/);
   assert.equal(await exists(join(s.home, '.claude.json')), false);
+});
+
+test('a global codex or gemini-cli entry has no --root so each project is picked up at run time', async (t) => {
+  const s = await sandbox(t);
+  const r = await applyMcp(s.root, { ...s, clients: ['codex', 'gemini-cli'], scope: 'user', action: 'install' });
+  assert.deepEqual(r.changes.map((c) => c.result), ['created', 'created']);
+  assert.doesNotMatch(await readFile(r.changes[0].path, 'utf8'), /--root/);
+  assert.equal((await readJson(r.changes[1].path)).mcpServers.mnema.args.includes('--root'), false);
 });
 
 test('codex TOML: managed block inserts, replaces, and removes; other content is kept', async (t) => {
@@ -396,4 +409,11 @@ test('a stored --root that differs only by a trailing separator is the same proj
   await writeFile(file, JSON.stringify(config));
   const again = await applyMcp(s.root, { ...s, clients: ['claude-desktop'], scope: 'user', action: 'install' });
   assert.notEqual(again.changes[0].result, 'skipped');
+});
+
+test('Cursor user-level MCP follows the open folder through ${workspaceFolder}', async (t) => {
+  const s = await sandbox(t);
+  await applyCursorExtras(s.root, { mcpBin: DEV_BIN, env: s.env, user: true, rules: false });
+  const config = await readJson(join(s.home, '.cursor', 'mcp.json'));
+  assert.deepEqual(config.mcpServers.mnema.args, [DEV_BIN, '--root', '${workspaceFolder}']);
 });

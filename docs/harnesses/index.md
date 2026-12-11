@@ -14,22 +14,32 @@ Three things can be connected, depending on the app:
 - **MCP** (the Model Context Protocol) is a standard way for an app to call tools. Mnema's MCP server, `mnema-mcp`, lets the agent search memory, run the guard, record facts and review notes on demand.
 - **Instructions** are a short block in the app's instruction file that tells the agent to use Mnema.
 
-| App | Hooks | MCP | Instructions | Page |
-| :--- | :---: | :---: | :--- | :--- |
-| Claude Code (CLI) | Yes | Yes | `CLAUDE.md` | [Claude Code](./claude-code.md) |
-| Claude Desktop | - | Yes | - | [Other apps](./other-apps.md#claude-desktop) |
-| Codex CLI | Yes | Yes | `AGENTS.md` | [Codex CLI](./codex.md) |
-| ChatGPT / Codex desktop | - | Yes | - | [Other apps](./other-apps.md#chatgpt--codex-desktop) |
-| Gemini CLI | - | Yes | - | [Other apps](./other-apps.md#gemini-cli) |
-| Antigravity (CLI and desktop) | Yes | Yes | `.agents/rules` | [Antigravity](./antigravity.md) |
-| Cursor | Yes | Yes | `.cursor/rules/mnema.mdc` | [Cursor](./cursor.md) |
-| VS Code / GitHub Copilot | - | Yes | `.github/copilot-instructions.md` | [Other apps](./other-apps.md#vs-code-and-github-copilot) |
-| Any stdio MCP client | - | Yes | - | [Other apps](./other-apps.md#any-other-mcp-client) |
-| Git | `post-commit` hook, merge driver | - | - | below |
+| App | How Mnema reaches it | Instructions | Page |
+| :--- | :--- | :--- | :--- |
+| Claude Code (CLI) | Hooks + CLI (automatic); MCP optional | `CLAUDE.md` | [Claude Code](./claude-code.md) |
+| Claude Desktop | MCP only | - | [Other apps](./other-apps.md#claude-desktop) |
+| Codex CLI / IDE extension | Hooks + CLI (automatic); MCP optional; approve hooks once | `AGENTS.md` | [Codex CLI](./codex.md) |
+| ChatGPT / Codex desktop | MCP only (global); its chats do not run project hooks, use the Codex CLI or IDE extension for hooks | - | [Other apps](./other-apps.md#chatgpt--codex-desktop) |
+| Gemini CLI | MCP only | - | [Other apps](./other-apps.md#gemini-cli) |
+| Antigravity (CLI and desktop) | Hooks + CLI (automatic); MCP optional | `.agents/rules` | [Antigravity](./antigravity.md) |
+| Cursor (also Grok Build) | Hooks + CLI (automatic); MCP optional | `.cursor/rules/mnema.mdc` | [Cursor](./cursor.md) |
+| VS Code / GitHub Copilot | MCP only | `.github/copilot-instructions.md` | [Other apps](./other-apps.md#vs-code-and-github-copilot) |
+| Any stdio MCP client | MCP only | - | [Other apps](./other-apps.md#any-other-mcp-client) |
+| Git | `post-commit` hook, merge driver | - | below |
 
-## Project or user scope
+Apps with hooks reach memory automatically through hooks and the `mnema` command line, so MCP is optional for them: add it with `mnema setup --mcp`. Apps without hooks are MCP-only and get MCP by default. An existing MCP entry is never removed by a re-run.
 
-- **Project (default).** Config files go inside the repository, with no machine-specific paths in the hook files, so teammates get Mnema when they clone.
+## MCP scope: all projects or one
+
+`--mcp-scope user|project` picks where MCP entries go (the wizard asks "all projects (global) or this project only?"). The default is **user** (global). `--scope` only controls hooks.
+
+- **Global entries** carry no `--root`. The server finds the project itself: `--root`, then `MNEMA_ROOT`, then the folder the client reports through MCP roots (the first one holding `.mnema/`), then the folder it was started in. VS Code and Cursor user files use `--root ${workspaceFolder}`.
+- **Project entries** (`.mcp.json`, `.codex/config.toml`, `.gemini/settings.json`, `.vscode/mcp.json`, `.cursor/mcp.json`) are shared with your team.
+- Claude Desktop and Antigravity have only one user-level file, so a project choice falls back to it (pinned to this project with `--root`). Claude Code keeps user-level servers in `~/.claude.json`, which Mnema does not edit: setup prints the `claude mcp add --scope user` command instead.
+
+## Project or user scope (hooks)
+
+- **Project (default).** Hook files go inside the repository, with no machine-specific paths in the hook files, so teammates get Mnema when they clone.
 - **User (`--scope user`).** Config goes into your home directory and applies to every project. User hooks only act in repositories that have a `.mnema/` folder.
 
 Desktop apps have a single config file, so they always use the user file and point at one project with `--root`. Setup never silently repoints an entry that names another project; see [Other apps](./other-apps.md#claude-desktop).

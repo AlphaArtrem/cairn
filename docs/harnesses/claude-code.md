@@ -17,7 +17,7 @@ Or choose Claude Code in the wizard. Claude Desktop is covered in [Other apps](.
 | File | What |
 | --- | --- |
 | `.claude/settings.json` (project) or `~/.claude/settings.json` (`--scope user`) | Mnema's hooks, merged with your own settings. |
-| `.mcp.json` (project) | The `mnema` MCP server entry. |
+| `.mcp.json` (project) | Only with `--mcp` (or an existing entry): the `mnema` MCP server entry. Hooks and the `mnema` CLI cover memory without it. With the default global scope Mnema does not edit `~/.claude.json`; it prints the `claude mcp add --scope user` command, and `--mcp-scope project` writes `.mcp.json`. |
 
 The hooks:
 
@@ -31,8 +31,10 @@ The hooks:
 For the user scope, Mnema does not edit `~/.claude.json`. Setup prints the command instead:
 
 ```bash
-claude mcp add --scope user mnema -- npx -y --package=mnema mnema-mcp --root <project>
+claude mcp add --scope user mnema -- npx -y --package=mnema mnema-mcp
 ```
+
+The global entry has no `--root`: the server uses the project Claude Code is started in.
 
 ## Remove it
 

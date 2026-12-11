@@ -17,7 +17,7 @@ npx mnema setup --apps antigravity
 | File | What |
 | --- | --- |
 | `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (`--scope user`; respects `GEMINI_CONFIG_DIR`) | Mnema's hooks under a `mnema` key, next to any other hook bundles. |
-| `~/.gemini/config/mcp_config.json` | The `mnema` MCP server, read by both the app and `agy`. Antigravity has one config file for all projects, so the entry carries `--root <project>` and the full path to `node`. Setup keeps an entry that points at another project unless you pick Antigravity to repoint it. An empty file (Antigravity creates one) is filled in. Older Antigravity builds used `~/.gemini/antigravity/mcp_config.json`; Antigravity moves it to the new path itself. |
+| `~/.gemini/config/mcp_config.json` | Only with `--mcp` (or an existing entry): the `mnema` MCP server, read by both the app and `agy`. Antigravity has one config file for all projects (so `--mcp-scope project` falls back to it), so the entry carries `--root <project>` and the full path to `node`. Setup keeps an entry that points at another project unless you pick Antigravity to repoint it. An empty file (Antigravity creates one) is filled in. Older Antigravity builds used `~/.gemini/antigravity/mcp_config.json`; Antigravity moves it to the new path itself. |
 
 The hooks:
 

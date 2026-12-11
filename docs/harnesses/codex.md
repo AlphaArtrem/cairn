@@ -10,14 +10,14 @@ sidebar_position: 2
 npx mnema setup --apps codex
 ```
 
-The ChatGPT / Codex desktop app shares the Codex config file; see [Other apps](./other-apps.md#chatgpt--codex-desktop).
+This page covers the Codex CLI and IDE extension: hooks + CLI (automatic). The ChatGPT desktop app shares the Codex config file but is MCP only (its chats do not run project hooks); see [Other apps](./other-apps.md#chatgpt--codex-desktop).
 
 ## What setup writes
 
 | File | What |
 | --- | --- |
 | `.codex/hooks.json` (project) or `$CODEX_HOME/hooks.json`, default `~/.codex/hooks.json` (`--scope user`) | Mnema's hooks, with a POSIX command and a PowerShell command for Windows. |
-| `.codex/config.toml` (project) or `$CODEX_HOME/config.toml`, default `~/.codex/config.toml` | One block between `# >>> mnema mcp (managed by mnema setup)` and `# <<< mnema mcp`, containing `[mcp_servers.mnema]`. |
+| `.codex/config.toml` (project) or `$CODEX_HOME/config.toml`, default `~/.codex/config.toml` | One block between `# >>> mnema mcp (managed by mnema setup)` and `# <<< mnema mcp`, containing `[mcp_servers.mnema]`. Written only with `--mcp` (or when already present). |
 
 If you already have your own `[mcp_servers.mnema]` table, setup leaves it alone and warns.
 
@@ -30,9 +30,11 @@ The hooks:
 - `PreCompact`: saves unrecorded state before the chat is compacted.
 - `SubagentStart`: gives child agents a small boot card.
 
-:::info[Codex asks you to review hooks]
-When hooks are added or changed, Codex asks you once in `/hooks` to approve them.
+:::warning[Approve the hooks once]
+Codex does not run new or changed hooks until you approve them. In the Codex CLI or IDE extension, run `/hooks` and approve Mnema's hooks. Setup prints this reminder after it writes the hooks.
 :::
+
+MCP is optional: `--mcp` writes it to `~/.codex/config.toml` for all projects (no `--root`; each run uses the folder Codex starts in) or, with `--mcp-scope project`, to `.codex/config.toml`.
 
 ## Remove it
 

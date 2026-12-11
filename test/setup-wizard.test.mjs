@@ -95,7 +95,7 @@ const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
 // ---------------------------------------------------------------------------
 // Pure planner
 
-const FIRST_RUN = { createStore: true, apps: ['claude-code', 'cursor'], hooks: true, mcp: true, git: true, schedule: null, ai: 'auto', embeddings: 'auto', scope: 'project' };
+const FIRST_RUN = { createStore: true, apps: ['claude-code', 'cursor'], hooks: true, mcp: true, git: true, schedule: null, ai: 'auto', embeddings: 'auto', scope: 'project', mcpScope: 'project' };
 const keyOf = (action) => `${action.kind}:${action.target ?? action.client ?? ''}:${action.op}`;
 
 test('first run plans store, hooks, MCP and git for the chosen apps, and nothing to remove', () => {
@@ -139,18 +139,53 @@ test('unchecking hooks for a chosen app removes its hooks after confirmation, ne
 });
 
 test('apps that share one config (Codex and ChatGPT desktop) plan it once, ChatGPT at user scope', () => {
-  const choices = { ...FIRST_RUN, apps: ['codex', 'chatgpt-desktop'], hooks: false, git: false, scope: 'user' };
+  const choices = { ...FIRST_RUN, apps: ['codex', 'chatgpt-desktop'], hooks: false, git: false, mcpScope: 'user' };
   const actions = planSetup({ detected: fakeDetected(), current: emptyCurrent(), choices });
   assert.deepEqual(actions.map((action) => `${action.client}:${action.scope}`), ['codex:user']);
-  const projectScope = planSetup({ detected: fakeDetected(), current: emptyCurrent(), choices: { ...choices, scope: 'project' } });
+  const projectScope = planSetup({ detected: fakeDetected(), current: emptyCurrent(), choices: { ...choices, mcpScope: 'project' } });
   assert.deepEqual(projectScope.map((action) => `${action.client}:${action.scope}`).sort(), ['codex:project', 'codex:user']);
 });
 
-test('AI reviewer and embeddings are planned only when they differ from the current choice', () => {
-  const current = emptyCurrent({ ai: 'none' });
-  const choices = { ...FIRST_RUN, apps: [], git: false, ai: 'claude-cli', embeddings: 'auto' };
-  const actions = planSetup({ detected: fakeDetected(), current, choices });
-  assert.deepEqual(actions.map((action) => `${action.kind}:${action.provider}`), ['ai:claude-cli']);
+test('ChatGPT desktop is MCP-only (user scope, no hooks); with Codex the hooks are planned once', () => {
+  const only = planSetup({ detected: fakeDetected(), current: emptyCurrent(), choices: { ...FIRST_RUN, apps: ['chatgpt-desktop'], git: false } });
+  assert.deepEqual(only.map(keyOf), ['mcp:codex:install']);
+  assert.equal(only[0].scope, 'user');
+  const both = planSetup({ detected: fakeDetected(), current: emptyCurrent(), choices: { ...FIRST_RUN, apps: ['codex', 'chatgpt-desktop'], git: false } });
+  assert.equal(both.filter((action) => action.kind === 'hooks').length, 1);
+  // A re-run with only ChatGPT desktop keeps Codex hooks installed earlier with --apps codex.
+  const current = emptyCurrent({ hooks: { codex: true } });
+  const choices = { ...FIRST_RUN, apps: ['chatgpt-desktop'], git: false };
+  const removal = planSetup({ detected: fakeDetected(), current, choices, allowRemove: true });
+  assert.equal(removal.filter((action) => action.kind === 'hooks').length, 0);
+  // Dropping chatgpt-desktop while Codex stays keeps the hooks too.
+  const keep = planSetup({ detected: fakeDetected(), current, choices: { ...FIRST_RUN, apps: ['codex'], appComponents: { codex: { hooks: true, mcp: true } }, git: false }, allowRemove: true });
+  assert.equal(keep.filter((action) => action.kind === 'hooks' && action.op === 'remove').length, 0);
+});
+
+test('MCP is opt-in for hook apps and on for MCP-only apps, and an existing entry is never dropped', () => {
+  const detected = fakeDetected();
+  const fresh = (flags) => defaultChoices({ detected, current: emptyCurrent(), flags });
+  const mcpOf = (choices, id) => choices.appComponents[id].mcp;
+  const apps = ['claude-code', 'codex', 'chatgpt-desktop', 'antigravity', 'cursor', 'vscode', 'claude-desktop', 'gemini-cli'];
+  const plain = fresh({ apps });
+  for (const id of ['claude-code', 'codex', 'antigravity', 'cursor']) assert.equal(mcpOf(plain, id), false, id);
+  for (const id of ['vscode', 'claude-desktop', 'gemini-cli', 'chatgpt-desktop']) assert.equal(mcpOf(plain, id), true, id);
+  const planned = planSetup({ detected, current: emptyCurrent(), choices: plain }).map(keyOf);
+  assert.ok(planned.includes('hooks:cursor:install'));
+  assert.ok(!planned.includes('mcp:cursor:install'));
+  assert.ok(planned.includes('mcp:vscode:install'));
+  assert.ok(planned.includes('mcp:claude-desktop:install'));
+
+  const opted = fresh({ apps, mcp: true });
+  for (const id of apps) assert.equal(mcpOf(opted, id), true, id);
+  assert.equal(mcpOf(fresh({ apps, mcp: true, noMcp: true }), 'vscode'), false);
+
+  const withEntry = emptyCurrent({ hooks: { cursor: true }, mcp: { cursor: { project: true, user: false } } });
+  const rerun = defaultChoices({ detected, current: withEntry, flags: {} });
+  assert.equal(mcpOf(rerun, 'cursor'), true, 'an existing entry stays on');
+  const kept = planSetup({ detected, current: withEntry, choices: rerun }).map(keyOf);
+  assert.ok(!kept.some((key) => key.endsWith(':remove')));
+  assert.equal(mcpOf(defaultChoices({ detected, current: withEntry, flags: { apps: ['cursor'] } }), 'cursor'), true);
 });
 
 test('vscode adds Copilot instructions and generic prints a config snippet', () => {
@@ -165,7 +200,7 @@ test('defaults: detected apps on first run, connected apps on re-run, flags over
   const connected = emptyCurrent({ hooks: { claude: true } });
   const again = defaultChoices({ detected, current: connected });
   assert.deepEqual(again.apps, ['claude-code']);
-  assert.equal(again.git, false, 'a re-run keeps git hooks off when they are off');
+  assert.equal(again.git, true, 'a re-run installs git hooks when they are not installed');
   const flagged = defaultChoices({ detected, current: emptyCurrent(), flags: { apps: ['vscode'], noHooks: true, noMcp: true, noGit: true, schedule: true, ai: 'none', scope: 'user' } });
   assert.deepEqual(
     { apps: flagged.apps, hooks: flagged.hooks, mcp: flagged.mcp, git: flagged.git, schedule: flagged.schedule, ai: flagged.ai, scope: flagged.scope },
@@ -180,7 +215,9 @@ test('setup flags parse and validate', () => {
   assert.equal(parseSetupFlag(raw, '--schedule', '--json'), 0);
   assert.equal(parseSetupFlag(raw, '--no-hooks', undefined), 0);
   assert.equal(parseSetupFlag(raw, '--root', '/x'), null);
-  assert.deepEqual(raw, { apps: ['claude-code', 'cursor'], schedule: true, noHooks: true });
+  assert.equal(parseSetupFlag(raw, '--mcp', undefined), 0);
+  assert.deepEqual(raw, { apps: ['claude-code', 'cursor'], schedule: true, noHooks: true, mcp: true });
+  assert.throws(() => normalizeSetupFlags({ mcp: true, noMcp: true }), /--mcp and --no-mcp cannot be used together/);
   assert.throws(() => parseSetupFlag({}, '--ai', undefined), /requires/);
   assert.throws(() => normalizeSetupFlags({ ai: 'bogus' }), /--ai must be one of/);
   assert.throws(() => normalizeSetupFlags({ embeddings: 'bogus' }), /--embeddings must be one of/);
@@ -209,8 +246,9 @@ test('--yes connects the detected apps, creates project memory, and leaves other
   const { result } = await run(sb, { shared: { yes: true } }, { detect: async () => fakeDetected(['cursor']) });
   assert.equal(result.ok, true);
   assert.ok(await exists(join(sb.root, '.mnema', 'events.jsonl')));
-  assert.ok((await readJson(join(sb.root, '.cursor', 'mcp.json'))).mcpServers.mnema);
+  assert.equal(await exists(join(sb.root, '.cursor', 'mcp.json')), false, 'MCP is opt-in for a hook app');
   assert.ok(await exists(join(sb.root, '.cursor', 'hooks.json')));
+  assert.ok(await exists(join(sb.root, '.cursor', 'rules', 'mnema.mdc')), 'the rule goes with the hooks');
   assert.equal(await exists(join(sb.root, '.mcp.json')), false);
   assert.ok((await readdir(join(sb.root, '.git', 'hooks'))).some((name) => !name.endsWith('.sample')), 'git hooks installed');
 });
@@ -253,7 +291,7 @@ test('unrelated settings in existing config files survive', async (t) => {
   await mkdir(join(sb.home, '.mnema'), { recursive: true });
   await writeFile(join(sb.home, '.mnema', 'config.json'), `${JSON.stringify({ version: 1, ai: { codex_model: 'gpt-x' } })}\n`);
 
-  await run(sb, { raw: { apps: ['gemini-cli', 'claude-code'], ai: 'claude-cli' }, shared: { yes: true } });
+  await run(sb, { raw: { apps: ['gemini-cli', 'claude-code'], mcpScope: 'project', ai: 'claude-cli' }, shared: { yes: true } });
 
   const gemini = await readJson(join(sb.root, '.gemini', 'settings.json'));
   assert.equal(gemini.theme, 'dark');
@@ -269,7 +307,7 @@ test('unrelated settings in existing config files survive', async (t) => {
 test('an invalid settings file is reported and left untouched', async (t) => {
   const sb = await sandbox(t);
   await writeFile(join(sb.root, '.mcp.json'), '{ not json');
-  const { result } = await run(sb, { raw: { apps: ['claude-code'] }, shared: { yes: true } });
+  const { result } = await run(sb, { raw: { apps: ['claude-code'], mcp: true }, shared: { yes: true } });
   assert.equal(await readFile(join(sb.root, '.mcp.json'), 'utf8'), '{ not json');
   assert.ok(result.results.some((row) => row.result === 'skipped' && /MCP/.test(row.component)));
 });
@@ -280,12 +318,13 @@ test('an invalid settings file is reported and left untouched', async (t) => {
 test('an interactive session asks each question, applies on confirmation, and keeps unrelated settings', async (t) => {
   const sb = await sandbox(t);
   await writeFile(join(sb.root, '.mcp.json'), `${JSON.stringify({ mcpServers: { other: { command: 'x' } }, extra: 1 })}\n`);
-  // create memory, app 1 (Claude Code), hooks, MCP, git, no nightly upkeep, AI default, embeddings default, apply.
-  const first = await run(sb, {}, { answers: ['y', '1', 'y', 'y', 'y', 'n', '', '', 'y'], detect: async () => fakeDetected() });
+  // create memory, app 1 (Claude Code), hooks, MCP, not global (this project), git, no nightly upkeep, AI default, embeddings default, apply.
+  const first = await run(sb, {}, { answers: ['y', '1', 'y', 'y', 'n', 'y', 'n', '', '', 'y'], detect: async () => fakeDetected() });
   assert.match(first.text, /Create project memory here\? \[Y\/n\]/);
   assert.match(first.text, /1\. claude-code/);
   assert.match(first.text, /Lifecycle hooks \(recommended\)/);
   assert.match(first.text, /MCP server/);
+  assert.match(first.text, /MCP: all projects \(global\)\?/);
   assert.match(first.text, /Git hooks \+ merge driver \(recommended\)/);
   assert.match(first.text, /Nightly upkeep.*\[y\/N\]/);
   assert.match(first.text, /1\. auto \(recommended/);
@@ -299,7 +338,7 @@ test('an interactive session asks each question, applies on confirmation, and ke
 
 test('deselecting a connected app removes it only after confirmation', async (t) => {
   const sb = await sandbox(t);
-  await run(sb, { raw: { apps: ['claude-code'] }, shared: { yes: true } });
+  await run(sb, { raw: { apps: ['claude-code'], mcp: true, mcpScope: 'project' }, shared: { yes: true } });
   const mcpPath = join(sb.root, '.mcp.json');
   assert.ok((await readJson(mcpPath)).mcpServers.mnema);
 
@@ -321,7 +360,8 @@ test('running out of input answers the remaining questions with their defaults',
   const sb = await sandbox(t);
   const { result } = await run(sb, {}, { answers: [], detect: async () => fakeDetected(['claude-code']) });
   assert.equal(result.mode, 'apply');
-  assert.ok(await exists(join(sb.root, '.mcp.json')));
+  assert.ok(await exists(join(sb.root, '.claude', 'settings.json')));
+  assert.equal(await exists(join(sb.root, '.mcp.json')), false, 'a hook app gets no MCP by default');
 });
 
 // ---------------------------------------------------------------------------
@@ -334,7 +374,7 @@ test('mnema setup --interactive reads answers from piped input', async (t) => {
   let stderr = '';
   child.stdout.on('data', (chunk) => { stdout += chunk; });
   child.stderr.on('data', (chunk) => { stderr += chunk; });
-  child.stdin.end(['y', '1', 'y', 'y', 'y', 'n', '', '', 'y', ''].join('\n'));
+  child.stdin.end(['y', '1', 'y', 'y', 'n', 'y', 'n', '', '', 'y', ''].join('\n'));
   const code = await new Promise((resolveExit) => { child.on('close', resolveExit); });
   assert.equal(code, 0, stderr);
   assert.match(stderr, /Which apps should use Mnema\?/);
@@ -456,12 +496,12 @@ import { applyMcp } from '../lib/memory/mcp-install.mjs';
 test('a warning or skipped step makes the run not ok, with the reason in the report', async (t) => {
   const sb = await sandbox(t);
   await writeFile(join(sb.root, '.mcp.json'), '{ not json');
-  const { result, text } = await run(sb, { raw: { apps: ['claude-code'] }, shared: { yes: true } });
+  const { result, text } = await run(sb, { raw: { apps: ['claude-code'], mcp: true, mcpScope: 'project' }, shared: { yes: true } });
   assert.equal(result.ok, false);
   assert.match(text, /invalid JSON/);
   assert.match(text, /need attention/);
   // Guidance-only skips (Claude Code has no editable user file) are not failures.
-  const user = await run(await sandbox(t), { raw: { apps: ['claude-code'], scope: 'user', noHooks: true, noGit: true }, shared: { yes: true } });
+  const user = await run(await sandbox(t), { raw: { apps: ['claude-code'], mcp: true, mcpScope: 'user', noHooks: true, noGit: true }, shared: { yes: true } });
   assert.equal(user.result.ok, true);
 });
 
@@ -477,7 +517,7 @@ test('when project memory cannot be created, hooks and MCP are not installed', a
 
 test('--yes on a re-run keeps each app\'s own state instead of re-adding what was removed', async (t) => {
   const sb = await sandbox(t);
-  await run(sb, { raw: { apps: ['claude-code', 'codex'], noGit: true }, shared: { yes: true } });
+  await run(sb, { raw: { apps: ['claude-code', 'codex'], mcp: true, mcpScope: 'project', noGit: true }, shared: { yes: true } });
   await applyMcp(sb.root, { clients: ['codex'], scope: 'project', action: 'uninstall', env: sb.env, home: sb.home });
   const codexFile = join(sb.root, '.codex', 'config.toml');
   assert.equal(await exists(codexFile), false);
@@ -517,4 +557,55 @@ test('with piped input and a non-terminal stdout, prompts go to stderr', async (
   await new Promise((resolveExit) => { child.on('close', resolveExit); });
   assert.equal(stdout, '');
   assert.match(stderr, /Which apps should use Mnema\?/);
+});
+
+// ---------------------------------------------------------------------------
+// MCP defaults and scope
+
+test('a fresh setup of hook apps writes hooks and no MCP; MCP-only apps get MCP for all projects', async (t) => {
+  const sb = await sandbox(t);
+  const hookApps = await run(sb, { raw: { apps: ['claude-code', 'codex', 'cursor'], noGit: true }, shared: { yes: true } });
+  assert.equal(hookApps.result.actions.some((action) => action.kind === 'mcp'), false);
+  assert.equal(await exists(join(sb.root, '.mcp.json')), false);
+  assert.equal(await exists(join(sb.home, '.codex', 'config.toml')), false);
+  assert.equal(await exists(join(sb.root, '.cursor', 'mcp.json')), false);
+  assert.ok(await exists(join(sb.root, '.cursor', 'rules')), 'the Cursor rule still goes with its hooks');
+
+  const mcpOnly = await run(await sandbox(t), { raw: { apps: ['vscode', 'claude-desktop', 'gemini-cli'], noGit: true }, shared: { yes: true } });
+  const mcpActions = mcpOnly.result.actions.filter((action) => action.kind === 'mcp');
+  assert.deepEqual(mcpActions.map((action) => `${action.client}:${action.scope}`), ['vscode:user', 'claude-desktop:user', 'gemini-cli:user']);
+  assert.equal(await exists(join(mcpOnly.result.root, '.vscode', 'mcp.json')), false);
+});
+
+test('--mcp adds MCP for hook apps; a global entry has no --root and the Codex hook needs approval', async (t) => {
+  const sb = await sandbox(t);
+  const { result } = await run(sb, { raw: { apps: ['codex'], mcp: true, noGit: true }, shared: { yes: true } });
+  const toml = await readFile(join(sb.home, '.codex', 'config.toml'), 'utf8');
+  assert.match(toml, /\[mcp_servers\.mnema\]/);
+  assert.doesNotMatch(toml, /--root/);
+  const hooksRow = result.results.find((row) => row.component === 'Codex: lifecycle hooks' && row.result === 'created');
+  assert.match(hooksRow.reason, /\/hooks/);
+  assert.match(hooksRow.reason, /Codex CLI or IDE extension/);
+  assert.doesNotMatch(hooksRow.reason, /ChatGPT/);
+});
+
+test('--mcp-scope project writes project files and falls back with a note for user-only apps', async (t) => {
+  const sb = await sandbox(t);
+  const { result } = await run(sb, { raw: { apps: ['claude-code', 'vscode', 'claude-desktop'], mcp: true, mcpScope: 'project', noGit: true, noHooks: true }, shared: { yes: true } });
+  assert.ok((await readJson(join(sb.root, '.mcp.json'))).mcpServers.mnema);
+  assert.ok((await readJson(join(sb.root, '.vscode', 'mcp.json'))).servers.mnema);
+  const desktop = result.actions.find((action) => action.client === 'claude-desktop');
+  assert.equal(desktop.scope, 'user');
+  assert.match(desktop.reason, /only a user-level config/);
+});
+
+test('a re-run keeps an existing MCP entry where it is, and --mcp with --no-mcp is refused', async (t) => {
+  const sb = await sandbox(t);
+  await run(sb, { raw: { apps: ['claude-code'], mcp: true, mcpScope: 'project', noGit: true }, shared: { yes: true } });
+  const again = await run(sb, { raw: { noGit: true }, shared: { yes: true } });
+  assert.equal(again.result.actions.some((action) => action.kind === 'mcp' && action.scope === 'user'), false);
+  assert.equal(again.result.actions.some((action) => action.op === 'remove'), false);
+  assert.ok((await readJson(join(sb.root, '.mcp.json'))).mcpServers.mnema);
+  assert.throws(() => normalizeSetupFlags({ mcp: true, noMcp: true }, {}), /--mcp and --no-mcp/);
+  assert.throws(() => normalizeSetupFlags({ mcpScope: 'both' }, {}), /--mcp-scope/);
 });
